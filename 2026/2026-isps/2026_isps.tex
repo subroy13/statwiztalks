@@ -1,0 +1,542 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme[nomail, amurmapleblue]{Amurmaple}
+
+\usepackage{amsfonts,amsmath,amssymb,amsthm}
+\usepackage{xcolor}
+\usepackage{graphicx,wrapfig}
+\graphicspath{{figures/}}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    citecolor=blue,    % Citation color
+    linkcolor=red,     % Internal document links
+    urlcolor=magenta   % URL and web links
+}
+
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathreplacing, shapes.geometric, arrows.meta,positioning,calc}
+\usepackage{booktabs}
+
+% ========================
+% Additional commands
+\newcommand{\prob}{\mathbb{P}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\tr}{^\top}
+\newcommand{\trace}{\mathrm{trace}}
+\newcommand{\bb}[1]{\boldsymbol{#1}}
+\newcommand{\bbhat}[1]{\hat{\boldsymbol{#1}}}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\newcommand{\blue}[1]{\textcolor{blue}{#1}}
+\newcommand{\todo}[1]{\textcolor{red}{TODO: #1}}
+
+% --------
+% Colors
+\definecolor{deepblue}{RGB}{42,83,155}
+\definecolor{teal}{RGB}{0,115,105}
+\definecolor{warmred}{RGB}{176,62,45}
+
+
+
+% ==========================
+% Preamble
+
+\title[Robust Rank Estimation]{\Large{Robust Rank Estimation for Noisy Matrices}}
+\author[S.~Roy]{Subhrajyoty Roy} 
+\mail{roy.s@wustl.edu}
+\collaboration{in collaboration with \textbf{Abhik Ghosh} and \textbf{Ayanendranath Basu}}
+
+\institute[WashU]{Washington University in St. Louis} 
+
+\date{ISPS Conference, December 22, 2026} 
+
+
+% ==========================
+
+\begin{document}
+
+\maketitle
+
+\thanksframe{Motivation}
+
+
+\begin{frame}{Can a single outlier create a new principal component?}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}{
+            \centering
+            \textbf{Underlying signal}\par\medskip
+            \[
+            \bb X=\begin{pmatrix}1&1&1\\1&1&1\\1&1&1\end{pmatrix}
+            \qquad \operatorname{rank}(\bb X)=1
+            \]
+            \begin{tikzpicture}[x=.57cm,y=.48cm]
+            \draw[->,gray] (0,0)--(4,0) node[right,font=\scriptsize]{$k$};
+            \draw[->,gray] (0,0)--(0,3.25) node[above,font=\scriptsize]{$s_k$};
+            \fill[deepblue] (.65,0) rectangle (1.25,.75);
+            \foreach \k in {1,2,3}{\node[below,font=\scriptsize] at (\k,0){\k};}
+            \node[above,font=\scriptsize] at (.95,.75){3};
+            \end{tikzpicture}
+        }
+
+        \pause
+        \column{0.49\textwidth}{
+            \centering
+            \textbf{One contaminated cell}\par\medskip
+            \[
+            \bb X=\begin{pmatrix}1&1&1\\1&1&1\\1&1&\textcolor{warmred}{10}\end{pmatrix}
+            \qquad \operatorname{rank}(\bb X)=2
+            \]
+            \begin{tikzpicture}[x=.57cm,y=.48cm]
+            \draw[->,gray] (0,0)--(4,0) node[right,font=\scriptsize]{$k$};
+            \draw[->,gray] (0,0)--(0,3.25) node[above,font=\scriptsize]{$s_k$};
+            \fill[warmred] (.65,0) rectangle (1.25,2.56);
+            \fill[deepblue] (1.65,0) rectangle (2.25,.44);
+            \foreach \k in {1,2,3}{\node[below,font=\scriptsize] at (\k,0){\k};}
+            \node[above,font=\scriptsize] at (.95,2.56){10.24};
+            \node[above,font=\scriptsize] at (1.95,.44){1.76};
+            \end{tikzpicture}
+        }
+    \end{columns}
+    \pause
+    \vspace*{1em}{
+        \centering
+        \textbf{Latent structures can change wildly because of outliers!}
+    }
+\end{frame}
+
+
+\begin{frame}{Gene Expression Imputation}
+    \begin{itemize}
+        \item \textbf{PANCAN dataset:} (RNA-sequencing) gene expressions.
+        \item Five cancer types. 801 patients $\times$ 20,501 genes.
+        \item RNA sequencing is costly, so matrix is partially observed (Gray = not observed).
+    \end{itemize}
+
+    \includegraphics[width=\linewidth]{figures/genomics_missing.png}
+\end{frame}
+
+\begin{frame}{Recommender Systems: MovieLens Data}
+    \small
+    \begin{columns}
+        \column{0.49\textwidth}{
+            {
+                \centering
+                \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/motivating_reco_sparsity.pdf}
+            }
+        }
+        \pause
+        \column{0.49\textwidth}{
+            \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/shilling-cnbc.png}
+            \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/shilling-paper.png}
+        }
+    \end{columns}
+    \textbf{Shilling attack:} Users create fake profiles and fake ratings.
+
+    \pause
+
+    The objective is then to \alert{robustly} estimate the latent factors (including the number of factors) and complete this matrix.
+\end{frame}
+
+\thanksframe{Mathematical Formulation}
+
+
+\begin{frame}{Factor Models, but with outliers}
+    \begin{equation*}
+        \bb X_{n\times p}=\underbrace{\bb L}_{\text{low rank}}+\underbrace{\bb S}_{\text{sparse contamination}}+\underbrace{\sigma\bb N}_{\text{dense noise}},
+        \
+        r = \operatorname{rank}(\bb L).
+    \end{equation*}
+    \pause
+    \medskip
+    \noindent Combine into $\bb{E} = \bb{S} + \sigma\bb{N}$.
+    \begin{equation*}
+        E_{ij} \sim_{\text{IID}} (1-\epsilon) f + \epsilon k
+    \end{equation*}
+    \noindent where $f$ is the modelling density, and $k$ is the contamination density.
+    \pause
+
+    \medskip
+    \textbf{Goals:}
+    \begin{itemize}
+        \item Given $\bb X$, select $r$ robustly.
+        \item Given $r$, estimate $\bb L$ robustly.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Estimating $L$ robustly, given $r$}
+    \alert{\emph{Assume that the rank $r$ is known.}}
+    \begin{equation*}
+        X_{ij} = \sum_{k=1}^r U_{ik} D_{kk} V_{jk} + E_{ij} = \sum_{k=1}^r a_{ik} b_{jk} + E_{ij},
+    \end{equation*}
+    \pause
+    \noindent Fix $j$, and get 
+    \begin{equation*}
+        (X_{\cdot j})_{n \times 1} = \bb{A}_{n \times r} (B_{j\cdot})_{r \times 1} + E_{\cdot j}
+    \end{equation*}
+    \noindent Assuming $\bb{A}$ is known, we can estimate each $(B_{j\cdot})$ by solving a \alert{robust} regression problem.
+
+    \pause
+    \begin{center}
+    \includegraphics[width = 0.75\textwidth]{../../figures/thesis_slides/diagram.png}        
+    \end{center}
+
+\end{frame}
+
+\begin{frame}{Robust Regression using Density Power Divergence}
+    For a candidate rank $r$, write $\bb L_r=\bb U\bb D\bb V^\top$ and
+    $e_{ij}=(X_{ij}-[\bb L_r]_{ij})/\sigma$.
+    \begin{block}{Density power divergence objective (Basu et al., 1998)}
+    \[
+    H_{r,\alpha}(\theta;\bb X)=\sigma^{-\alpha}
+    \left[\int f^{1+\alpha}(z)\,dz-
+    \left(1+\frac1\alpha\right)\frac1{np}\sum_{i,j} f^\alpha(e_{ij})\right].
+    \]
+    \end{block}
+    \begin{itemize}
+        \item $f$ is the model density for errors.
+        \item $\alpha\downarrow0$: likelihood-based fitting (up to an additive constant).
+        \item $\alpha>0$: large residuals contribute less to estimation.
+        \item Minimize $H_{r,\alpha}$ by rSVDdpd to obtain $\widehat\theta_{r,\alpha}$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What if $r$ is unknown?}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.62, transform shape]
+        \tikzstyle{every node}=[font=\sffamily]
+
+        % "Sweet spot" quadrant tint (fast AND robust)
+        % \fill[green!8] (7,7) rectangle (10.4,10.2);
+
+        % Axes
+        \only<1->{\draw[->, thick] (0,0) -- (10,0) node[right, font=\bfseries\small] {Computational Efficiency};
+        \draw[->, thick] (0,0) -- (0,10) node[above, font=\bfseries\small] {Robustness};}
+
+        % --- Classical closed-form information criteria (fast, not robust) ---
+        \only<2->{\node[circle, fill=red!40, draw=black, inner sep=2.2pt] (aic) at (10.5, 1) {};
+        \node[right, xshift=0.75em, align=center] at (aic) {AIC, BIC, PC$_p$, IC$_p$};}
+
+        \only<2->{\node[circle, fill=red!40, draw=black, inner sep=2.2pt] (thresh) at (9.5, 2.8) {};
+        \node[right, xshift=0.7em, align=center] at (thresh) {Thresholding};}
+
+        % --- Classical (non-robust) cross-validation family ---
+        \only<3->{\node[circle, fill=blue!35, draw=black, inner sep=2.2pt] (wold) at (2.2, 3) {};
+        \node[right, xshift=0.5em, align=center] at (wold) {Wold CV (cell-wise)};}
+
+        \only<3->{\node[circle, fill=blue!35, draw=black, inner sep=2.2pt] (block) at (3, 4) {};
+        \node[right, xshift=0.5em, align=center] at (block) {Gabriel style \\ Bi-CV};}
+
+        % % --- Robustified variants (robust, but slow) ---
+        \only<4->{\node[circle, fill=green!45!black!40, draw=black, inner sep=2.2pt] (hybrid) at (5, 7) {};
+        \node[left, xshift =-0.7em, align=center] at (hybrid) {Robust SVD once,\\then classical CV};}
+
+        \only<4->{\node[circle, fill=green!45!black!40, draw=black, inner sep=2.2pt] (robcv) at (0.9, 8.9) {};
+        \node[right, xshift=0.7em, align=center] at (robcv) {Robustified CV\\(Robust SVD / fold)};}
+
+        % --- DICMR (ours): fast AND robust ---
+        \only<5->{\node[star, star points=5, star point ratio=2.25, fill=yellow!80!orange, draw=black, inner sep=3pt] (dicmr) at (9, 8.9) {};
+        \node[left=6pt, font=\small\bfseries, align=center] at (dicmr) {DICMR\\(ours)};}
+    \end{tikzpicture}
+    \end{center}
+
+    \vspace*{0.3em}
+    \tiny
+    \noindent AIC \cite{akaike1973information}; BIC \cite{schwarz1978estimating}; PC$_p$/IC$_p$ \cite{bai2002determining}; SV thresholding \cite{shabalin2013reconstruction, gavish2014optimal, choi2017selecting, xu2021adaptive}; Wold-style CV \cite{wold1978crossvalidation}; Eastment--Krzanowski \cite{eastment1982crossvalidation}, Gabriel-style \cite{gabriel2002lebiplot}, Bi-CV \cite{owen2009bi}; Robustified CV \cite{alarcon2022cv}.
+\end{frame}
+
+\begin{frame}{Divergence Information Criterion for Matrix Rank}
+    \begin{columns}[T,onlytextwidth]
+    \column{.53\textwidth}
+    \begin{itemize}
+    \item Fix the right singular vectors: robust regression in one direction.
+    \item Fix the left singular vectors: exchange $n$ and $p$.
+    \item Orthogonality yields a trace correction proportional to $r$.
+    \end{itemize}
+    \column{.45\textwidth}
+    \centering
+    \begin{tikzpicture}[node distance=.35cm,font=\small]
+    \node[draw=deepblue,rounded corners,align=center,minimum width=4.2cm] (a){Fix $\bb V$: correction $\propto r/n$};
+    \node[draw=deepblue,rounded corners,align=center,below=of a,minimum width=4.2cm] (b){Fix $\bb U$: correction $\propto r/p$};
+    \node[draw=teal,rounded corners,align=center,below=.55cm of b,minimum width=4.2cm] (c){Average the two corrections};
+    \draw[-{Stealth},teal] (b)--(c);
+    \end{tikzpicture}
+    \end{columns}
+    \begin{block}{DICMR: first variant}
+    \[
+    \mathrm{DICMR}_{\alpha,1}(r)=H_{r,\alpha}(\widehat\theta_{r,\alpha})+
+    \frac{r(n+p)}{2np}\widehat\sigma_{r,\alpha}^{-\alpha}\,\frac{C^f_{2\alpha}}{C^f_\alpha},
+    \qquad C^f_\alpha=\int (f')^2 f^{\alpha-1}.
+    \]
+    \end{block} 
+
+    \medskip
+    $$
+    \hat{r} = \argmin_{r} \mathrm{DICMR}_{\alpha,1}(r).
+    $$
+\end{frame}
+
+\begin{frame}{Assumptions}
+    \begin{enumerate}
+        \item The model density $f$ is symmetric about $0$, decreasing in $\vert x\vert$ and is differentiable in $\vert x\vert$.
+        \item $\sup_{x \in \mathbb{R}} \max\left\{ \vert f^\alpha(x)\nabla \log(f(x)) \vert, \vert x f^\alpha(x)\nabla \log(f(x)) \vert \right\} < \infty$.
+        \item True noise variance $\sigma^2 \asymp (np)^{-1/2}$. 
+        \item Estimated noise variance $\hat{\sigma}^2$ lies between $[\sigma^2_{\min}, \sigma^2_{\max}]$ with $\sigma^2_{\min} \asymp (np)^{-1/2}$ and $\sigma^2_{\max} \asymp 1$. 
+    \end{enumerate}
+    \pause
+
+    \vspace*{1em}
+    Standard $f$ ensures (1) and (2) holds, e.g., Gaussian, $t$, logistic, etc.\\
+
+    \vspace*{0.5em}
+    Assumption 3 is \alert{necessary}, \cite{shabalin2013reconstruction} showed with any larger error variance, the singular values (or their functions) cannot be consistently estimated.
+\end{frame}
+
+
+\begin{frame}{Underestimation \& Overestimation Probability}
+    \footnotesize
+    \begin{theorem}[Simplified]
+        Consider a criterion of the form
+        \begin{equation*}
+            C_\alpha(r) = H_\alpha(\hat{\theta}) + r \gamma_{n,p} \widehat{\sigma}^{-\alpha},
+        \end{equation*}
+        \noindent where $\gamma_{n,p} > 0$ is a sequence of positive constants.
+
+        \vspace*{0.5em}
+        \textbf{Underestimation:} Suppose $r < r^\ast$, the true rank, and $\sigma^\ast_{r,\alpha} \geq \sigma(1 + O(1)), \gamma_{n,p} = o(1)$. Then,
+        \begin{equation*}
+            \prob(C_\alpha(r) \leq C_\alpha(r^\ast))
+            \leq C_1 \exp\left( -npC_2 + C_3 (n+p+1)r^\ast\log(np) \right).
+        \end{equation*}
+
+        \pause
+        \vspace*{0.5em}
+        \textbf{Overestimation:} Pick any $r \in (r^\ast, r_{\max}]$. Then,
+        \begin{equation*}
+            \prob(C_\alpha(r) \leq C_\alpha(r^\ast)) \leq \max\{ B(r_{\max}), B(r^\ast) \},
+        \end{equation*}
+        \noindent where $B(r) = C_5 \exp\left( -npC_6 \gamma_{n,p}^2 + C_7 ((n+p+1)r+1)\log(np) \right)$.
+
+        \vspace*{0.5em}
+        \noindent $C_1, \dots, C_7$ are generic positive constants, free of $n, p$ and $r$.
+    \end{theorem}
+\end{frame}
+
+
+\begin{frame}{Theory: how much should we penalize?}
+\small
+Consider $C_\alpha(r)=H_{r,\alpha}(\widehat\theta_{r,\alpha})+r\gamma_{n,p}\widehat\sigma_{r,\alpha}^{-\alpha}$.
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\begin{block}{Underestimation ($r<r^*$)}
+A smaller model omits genuine signal.\\[.3em]
+Theorem 1: with sufficient signal separation, a vanishing penalty avoids suppressing true components.
+\[\gamma_{n,p}=o(1).\]
+\end{block}
+\column{.49\textwidth}
+\begin{block}{Overestimation ($r>r^*$)}
+A larger model can fit noise.\\[.3em]
+Theorem 2: the exponential bound balances $np\gamma_{n,p}^2$ against a complexity term of order $(n+p)\log(np)$ for bounded candidate ranks.
+\end{block}
+\end{columns}
+\vspace{.1em}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=.65cm,font=\small]
+\fill[warmred!12] (0,0) rectangle (3.5,1.35);
+\fill[teal!13] (3.5,0) rectangle (8.1,1.35);
+\fill[deepblue!12] (8.1,0) rectangle (11.6,1.35);
+\node[align=center,warmred] at (1.75,.69){Overfit risk\\too weak};
+\node[align=center,teal] at (5.8,.69){\textbf{Consistency regime}\\$\gamma_{n,p}\gtrsim\sqrt{\frac{n+p}{np}\log(np)}$, $\gamma_{n,p}\to0$};
+\node[align=center,deepblue] at (9.85,.69){Underfit risk\\too strong};
+\draw[-{Stealth},gray] (0,-.15)--(11.8,-.15) node[right]{$\gamma_{n,p}$};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+
+\begin{frame}{The second criterion: consistency and robustness}
+\begin{block}{DICMR: second variant}
+\[
+\mathrm{DICMR}_{\alpha,2}(r)=H_{r,\alpha}(\widehat\theta_{r,\alpha})+
+\underbrace{\frac{r\sqrt{(n+p)\log(np)}}{2\sqrt{np}}\widehat\sigma_{r,\alpha}^{-\alpha}\frac{C^f_{2\alpha}}{C^f_\alpha}}_{\text{stronger, theoretically motivated penalty}},
+\]
+\[\widehat r=\argmin_{1\le r\le r_{\max}}\mathrm{DICMR}_{\alpha,2}(r).\]
+\end{block}
+\small
+\begin{itemize}
+\item \textbf{Under the model:} the penalty order is motivated by selection consistency.
+\item \textbf{Under contamination:} We have first-order B-robustness of the criterion for $\alpha>0$, if the underlying rSVDdpd estimator is B-robust, under its stated regularity conditions.
+\end{itemize}
+\end{frame}
+
+
+\thanksframe{Experimental Results}
+
+
+\begin{frame}{Does it recover the true rank?}
+\small
+\textbf{Setting:} decreasing nonzero singular values, 50\% noise-to-signal ratio, 20\% contaminated entries.
+\medskip
+\begin{center}
+\begin{tikzpicture}[x=1.5cm,y=3.1cm,font=\scriptsize]
+\foreach \y in {0,.25,.5,.75,1}{\draw[gray!23] (0,\y)--(6.25,\y);\node[left] at (0,\y){\pgfmathprintnumber[fixed,precision=2]{\y}};}
+\draw[gray] (0,0)--(0,1.06);\draw[gray] (0,0)--(6.25,0);
+\foreach \i/\n/\a/\b/\c in {0/20/.35/.07/.51,1/35/.67/.20/.95,2/50/.83/.18/.98,3/100/1/.28/.84,4/200/1/.59/.93,5/500/1/.69/.96}{
+ \fill[deepblue] (\i+.17,0) rectangle (\i+.36,\a);
+ \fill[gray!65] (\i+.39,0) rectangle (\i+.58,\b);
+ \fill[teal!70] (\i+.61,0) rectangle (\i+.80,\c);
+ \node[below] at (\i+.48,0){\n};
+}
+\node[rotate=90] at (-.73,.5){Exact rank recovery proportion};
+\node at (3,-.19){Matrix dimension $n=p$};
+\fill[deepblue] (.25,1.16) rectangle (.42,1.21);\node[right] at (.44,1.185){DICMR$_{\alpha,2}$};
+\fill[gray!65] (2.33,1.16) rectangle (2.50,1.21);\node[right] at (2.52,1.185){Best classical IC};
+\fill[teal!70] (4.30,1.16) rectangle (4.47,1.21);\node[right] at (4.49,1.185){Best CV};
+\end{tikzpicture}
+\end{center}
+
+\medskip
+\textbf{Note:} Cross-validation is competitive for small matrices; DICMR becomes highly accurate as dimensions grow.
+\end{frame}
+
+
+\begin{frame}{Computational cost of robust selection}
+\begin{columns}[T,onlytextwidth]
+\column{.68\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/runtime.pdf}\par
+{\scriptsize Mean computation time (seconds; logarithmic axis).}
+\column{.29\textwidth}
+\small
+\textbf{Penalty-based methods:} Fast but inaccurate.\par\medskip
+\textbf{Repeated robust CV:} refit a robust decomposition in each fold. Takes enormous time for large datasets.
+\par
+\medskip
+\textbf{DICMR:} evaluate an analytical penalty on candidate robust fits.\par
+\medskip
+\textcolor{teal}{\large\bfseries Under 1 second}\par
+{\scriptsize Reported for $100\times100$ matrices on a consumer laptop.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Back to gene expression analysis: does rank selection help?}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\small
+\textbf{Block-missing PANCAN data}
+\[
+\begin{pmatrix}Z_{11}&Z_{12}\\ Z_{21}&\textcolor{warmred}{?}\end{pmatrix},
+\quad Z_{11}:100\times 2000.
+\]
+\begin{itemize}
+\item Select the rank on the observed anchor block.
+\item Recover missing entries using its robust low-rank estimate:
+\end{itemize}
+\[
+\widehat Z_{22}=Z_{21}(\widehat L_{11})^+Z_{12}.
+\]
+\column{.51\textwidth}
+\small
+\textbf{Held-out relative squared error}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Method & Error \\
+\midrule
+\textcolor{teal}{\textbf{DICMR$_{\alpha,2}$ + rSVDdpd}} & \textcolor{teal}{\textbf{0.0186}}\\
+DICMR$_{\alpha,1}$ + rSVDdpd & 0.0205\\
+Classical SVD (IC3) & 0.0215\\
+SAVER & 0.0256\\
+kNN imputation & 0.0365\\
+MAGIC & 0.0881\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Completed RNA-Sequencing Data}
+    \begin{center}
+    \includegraphics[width=0.8\textwidth]{figures/pancan-complete.jpg}        
+    \end{center}
+\end{frame}
+
+
+\begin{frame}{Summary}
+    \small
+    \begin{itemize}
+        \item Rank estimation for noisy matrices has two standard tools -- information criteria and cross-validation -- and \alert{neither is a good fit under contamination}: classical criteria break even with a robust SVD plugged in, and robustified cross-validation is computationally prohibitive.
+        \pause
+        \item \textbf{DICMR}: a closed-form penalized criterion built on the density power divergence, inheriting robustness directly from the \texttt{rSVDdpd} estimator.
+        \pause
+        \item Non-asymptotic bounds pin down exactly when DICMR avoids both over- and underestimation, and it is first-order B-robust by construction.
+        % \pause
+        \item Across different datasets and simulation settings, DICMR recovers more accurate low-rank structure than classical or resampling alternatives, at a fraction of the computational cost.
+    \end{itemize}
+\end{frame}
+
+
+% \begingroup
+% \setbeamertemplate{navigation symbols}{}
+% \begin{frame}[allowframebreaks,noframenumbering]{References}
+%     \tiny
+%     \begin{thebibliography}{99}
+%     \bibitem[Hallin and Liška, 2007]{hallin2007determining} Hallin, Marc, and Roman Liška. "Determining the number of factors in the general dynamic factor model." Journal of the American Statistical Association 102, no. 478 (2007): 603-617.
+%     \bibitem[Basu et al., 1998]{basu1998dpd} Basu, Ayanendranath, Ian R. Harris, Nils L. Hjort, and Michael C. Jones. "Robust and efficient estimation by minimising a density power divergence." Biometrika 85, no. 3 (1998): 549-559.
+%     \bibitem[Linderman et al., 2022]{linderman2022ALRA} Linderman, George C., Jun Zhao, Manolis Roulis, Piotr Bielecki, Richard A. Flavell, Boaz Nadler, and Yuval Kluger. "Zero-preserving imputation of single-cell RNA-seq data." Nature communications 13, no. 1 (2022): 192.
+%     \bibitem[Fiorini, 2016]{gene_expression_data} \href{https://doi.org/10.24432/C5R88H}{Fiorini, Samuele. "Gene Expression Cancer RNA-Seq." UCI Machine Learning Repository (2016).}
+%     \bibitem[Kim et al., 2005]{llsImpute_method} \href{https://doi.org/10.1093/bioinformatics/bth499}{Kim, Hyunsoo, Gene H. Golub, and Haesun Park. "Missing value estimation for DNA microarray gene expression data: local least squares imputation." Bioinformatics 21.2 (2005): 187-198.}
+%     \bibitem[Li and Li, 2018]{scImpute_method} \href{https://doi.org/10.1038/s41467-018-03405-7}{Li, Wei Vivian, and Jingyi Jessica Li. "An accurate and robust imputation method scImpute for single-cell RNA-seq data." Nature communications 9.1 (2018): 997.}
+%     \bibitem[van Dijk et al., 2018]{MAGIC_method} \href{https://doi.org/10.1016/j.cell.2018.05.061}{van Dijk, David, et al. "Recovering gene interactions from single-cell data using data diffusion." Cell 174.3 (2018): 716-729.}
+%     \bibitem[Huang et al., 2018]{SAVER_method} \href{https://doi.org/10.1038/s41592-018-0033-z}{Huang, Mo, et al. "SAVER: gene expression recovery for single-cell RNA sequencing." Nature methods 15.7 (2018): 539-542.}
+%     \bibitem[Troyanskaya et al., 2001]{knnImpute_method} \href{https://doi.org/10.1093/bioinformatics/17.6.520}{Troyanskaya, Olga, et al. "Missing value estimation methods for DNA microarrays." Bioinformatics 17.6 (2001): 520-525.}
+%     \bibitem[Roy et al., 2024]{roy2024rsvddpd} Roy, Subhrajyoty, Abhik Ghosh, and Ayanendranath Basu. "Robust singular value decomposition with application to video surveillance background modelling." Statistics and Computing 34.5 (2024): 178.
+%     \bibitem[Akaike, 1973]{akaike1973information} Akaike, Hirotogu. "Information theory and an extension of the maximum likelihood principle." Selected Papers of Hirotugu Akaike. Springer, New York, NY, 1973. 199-213.
+%     \bibitem[Schwarz, 1978]{schwarz1978estimating} \href{https://doi.org/10.1214/aos/1176344136}{Schwarz, Gideon. "Estimating the dimension of a model." The Annals of Statistics 6.2 (1978): 461-464.}
+%     \bibitem[Bai and Ng, 2002]{bai2002determining} \href{https://doi.org/10.1111/1468-0262.00273}{Bai, Jushan, and Serena Ng. "Determining the number of factors in approximate factor models." Econometrica 70.1 (2002): 191-221.}
+%     \bibitem[Shabalin and Nobel, 2013]{shabalin2013reconstruction} \href{https://doi.org/10.1016/j.jmva.2013.03.005}{Shabalin, Andrey A., and Andrew B. Nobel. "Reconstruction of a low-rank matrix in the presence of Gaussian noise." Journal of Multivariate Analysis 118 (2013): 67-76.}
+%     \bibitem[Gavish and Donoho, 2014]{gavish2014optimal} Gavish, Matan, and David L. Donoho. "The optimal hard threshold for singular values is $4/\sqrt{3}$." IEEE Transactions on Information Theory 60.8 (2014): 5040-5053.
+%     \bibitem[Choi et al., 2017]{choi2017selecting} Choi, Yunjin, Jonathan Taylor, and Robert Tibshirani. "Selecting the number of principal components: Estimation of the true rank of a noisy matrix." The Annals of Statistics 45.6 (2017): 2590-2617.
+%     \bibitem[Xu et al., 2021]{xu2021adaptive} Xu, Zhengqin, Rui He, Shoulie Xie, and Shiqian Wu. "Adaptive rank estimate in robust principal component analysis." Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition. 2021. 6577-6586.
+%     \bibitem[Wold, 1978]{wold1978crossvalidation} \href{https://doi.org/10.1080/00401706.1978.10489693}{Wold, Svante. "Cross-validatory estimation of the number of components in factor and principal components models." Technometrics 20.4 (1978): 397-405.}
+%     \bibitem[Eastment and Krzanowski, 1982]{eastment1982crossvalidation} \href{https://doi.org/10.2307/1267581}{Eastment, H. T., and W. J. Krzanowski. "Cross-validatory choice of the number of components from a principal component analysis." Technometrics 24.1 (1982): 73-77.}
+%     \bibitem[Gabriel, 2002]{gabriel2002lebiplot} Gabriel, K. Ruben. "Le biplot -- outil d'exploration de données multidimensionnelles." Journal de la Société française de statistique 143.3-4 (2002): 5-55.
+%     \bibitem[Owen and Perry, 2009]{owen2009bi} \href{https://doi.org/10.1214/08-AOAS227}{Owen, Art B., and Patrick O. Perry. "Bi-cross-validation of the SVD and the nonnegative matrix factorization." The Annals of Applied Statistics 3.2 (2009): 564-594.}
+%     \bibitem[Arciniegas-Alarcón et al., 2022]{alarcon2022cv} \href{https://doi.org/10.3390/asi5040069}{Arciniegas-Alarcón, Sergio, Marisol García-Peña, and Wojtek J. Krzanowski. "Cross-validation for lower rank matrices containing outliers." Applied System Innovation 5.4 (2022): 69.}
+%     \bibitem[Thorndike, 1953]{thorndike1953elbow} \href{https://doi.org/10.1007/BF02289263}{Thorndike, Robert L. "Who belongs in the family?" Psychometrika 18.4 (1953): 267-276.}
+%     \bibitem[Hoff, 2007]{hoff2007model} Hoff, Peter D. "Model averaging and dimension selection for the singular value decomposition." Journal of the American Statistical Association 102.478 (2007): 674-685.
+%     \bibitem[Mazumder et al., 2010]{mazumder2010spectral} Mazumder, Rahul, Trevor Hastie, and Robert Tibshirani. "Spectral regularization algorithms for learning large incomplete matrices." The Journal of Machine Learning Research 11 (2010): 2287-2322.
+%     \end{thebibliography}
+% \end{frame}
+% \endgroup
+
+
+% =======
+% Thanks
+
+\thanksframe{Thank You for listening!\\
+{\small {\texttt{roy.s@wustl.edu}} }}
+
+% \begingroup
+% \setbeamertemplate{navigation symbols}{}
+% \begin{frame}[noframenumbering]{Thank You / Questions?}
+%     \begin{center}
+%         \textbf{Subhrajyoty Roy} \\ 
+%         \texttt{roy.s@wustl.edu} \\
+%         \vspace{0.3em}
+%         % \small in collaboration with Abhik Ghosh and Ayanendranath Basu
+%     \end{center}
+
+%     \vspace{1em}
+%     \begin{center}
+%         \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/qr_lowrank_reveal.pdf}
+
+%         \vspace{0.3em}
+%         \small Paper: \url{https://arxiv.org/abs/2510.19583}
+%     \end{center}
+% \end{frame}
+% \endgroup
+
+
+\end{document}
