@@ -1,9 +1,12 @@
-\documentclass{beamer}
+\documentclass[aspectratio=169,11pt]{beamer}
 \usetheme[nomail, amurmapleblue]{Amurmaple}
 
 \usepackage{amsfonts,amsmath,amssymb,amsthm}
 \usepackage{xcolor}
 \usepackage{graphicx,wrapfig}
+\graphicspath{{./figures/}}
+\usepackage{bm}
+\usepackage{qrcode}
 
 \usepackage{hyperref}
 \hypersetup{
@@ -14,8 +17,9 @@
 }
 
 \usepackage{tikz}
-\usetikzlibrary{decorations.pathreplacing, shapes.geometric}
+\usetikzlibrary{decorations.pathreplacing, shapes.geometric, arrows.meta, positioning, calc}
 \usepackage{booktabs}
+\usepackage{array}
 
 % ========================
 % Additional commands
@@ -26,24 +30,33 @@
 \newcommand{\bb}[1]{\boldsymbol{#1}}
 \newcommand{\bbhat}[1]{\hat{\boldsymbol{#1}}}
 \newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\indep}{\perp \!\!\! \perp}
 \DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
 
 \newcommand{\blue}[1]{\textcolor{blue}{#1}}
 \newcommand{\todo}[1]{\textcolor{red}{TODO: #1}}
 
+% --------
+% Colors
+\definecolor{deepblue}{RGB}{42,83,155}
+\definecolor{teal}{RGB}{0,115,105}
+\definecolor{warmred}{RGB}{176,62,45}
+\definecolor{slate}{RGB}{44,62,80}
+\definecolor{mutedgray}{RGB}{110,122,133}
 
 
 % ==========================
 % Preamble
 
-\title[WISER]{\Large{Robust determination of the number of factors via divergence information criteria}}
-\author[S.~Roy]{Subhrajyoty Roy} 
+\title[Active Preference Learning]{\Large{Optimal Adaptive Sampling for Active
+Learning and Applications to Prompt Routing}}
+\author[S.~Roy]{Subhrajyoty Roy}
 \mail{roy.s@wustl.edu}
-\collaboration{in collaboration with \textbf{Abhik Ghosh} and \textbf{Ayanendranath Basu}}
 
-\institute[EcoSta]{Washington University in St. Louis} 
+\institute[WashU]{Washington University in St. Louis}
 
-\date{EcoSta Conference, Aug 8, 2026} 
+\date{IISA Conference, Dec 29, 2026}
 
 
 % ==========================
@@ -52,830 +65,634 @@
 
 \maketitle
 
+\begin{frame}{Acknowledgements}
+    This is a joint work with
+    \begin{itemize}
+        \item \textbf{Maxine Yu}, Assistant Professor, Washington University in St. Louis.
+        \item \textbf{Zhimei Ren}, Assistant Professor, University of Pennsylvania.
+    \end{itemize}
+\end{frame}
+
+
+% ==========================
 \thanksframe{Motivation}
+% ==========================
 
-\begin{frame}{Cross-Country Sovereign Bond Yields}
-    \small
-    \begin{itemize}
-        \item It is well known that the yields of sovereign bonds across countries are highly correlated.
-        \item There are typically a few macroeconomic (global) factors that drive the yields of sovereign bonds across countries. (e.g., Inflation, Central Bank Policy, Global Oil Prices, etc.)
-    \end{itemize}
-
-    \pause
-    \vspace*{0.5em}
+\begin{frame}{The Exponential Growth of Language Models}
     \begin{center}
-        \includegraphics[width = 0.78\textwidth]{../../figures/rank_rsvddpd/motivating_bond_yields.pdf}
+        \includegraphics[width=0.6\textwidth]{dataset-growth.png}\\[0.3em]
+        {\scriptsize \textcolor{mutedgray}{\textbf{Source:} \url{https://huggingface.co/blog/state-of-open-models-summer-2026}}}
     \end{center}
 \end{frame}
 
 
-\begin{frame}{Factor Models, but with outliers}
-    \begin{itemize}
-        \item The above data can be represented as a matrix.
-        \item Rows represent time points, and columns represent countries.
-        \item The underlying factors provide a low-rank signal to the matrix data.
-    \end{itemize}
-
-    \begin{equation*}
-        \bb{X}_{n \times p} = \bb{L} + \bb{E},
-    \end{equation*}
-    \noindent where $\bb{L}$ is a low-rank matrix of rank $r$, and $\bb{E}$ is a noise matrix with
-    \begin{equation*}
-        E_{ij} \sim_{\text{IID}} (1-\epsilon) f + \epsilon k
-    \end{equation*}
-    \noindent where $f$ is the modelling density, and $k$ is the contamination density.
-
-\end{frame}
-
-\begin{frame}{Recommender Systems: Shilling Attacks}
-    \begin{itemize}
-        \item Recommendation systems are widely used in e-commerce platforms to recommend products to users.
-        \item Collected data includes (user, item) pairs and corresponding ratings.
-        \item Underlying factors reveal the preferences of users and the characteristics of items.
-    \end{itemize}
-    \vspace*{1em}
-    \pause
-
-    \includegraphics[width = 0.49\textwidth]{../../figures/rank_rsvddpd/shilling-cnbc.png}
-    \includegraphics[width = 0.49\textwidth]{../../figures/rank_rsvddpd/shilling-paper.png}
-
-
-    % \footnote{Manipulating Recommender Systems: A Survey of Poisoning Attacks and Countermeasures. Nguyen et al. (2024). \url{https://arxiv.org/pdf/2404.14942v1}}
-
-    % \todo{Add articles on shilling attacks in recommender systems}
-    % \todo{https://www.cnbc.com/2019/04/16/amazon-flooded-with-thousands-of-fake-reviews-report-claims.html}
-    % \todo{https://www.rpubs.com/OlgaShiligin/503587}
-\end{frame}
-
-
-\begin{frame}{Recommender Systems: MovieLens Data}
-    {
-        \vspace*{1em}
-        \centering
-        \includegraphics[width = 0.9\textwidth]{../../figures/rank_rsvddpd/motivating_reco_sparsity.pdf}
-    }
-
-    The objective is then to \alert{robustly} estimated the latent factors (including the number of factors) and complete this matrix.
-\end{frame}
-
-\begin{frame}{Ubiquity of Matrix Decomposition}
-    The $\bb{L} + \bb{E}$ decomposition arises across many different fields.
-    \begin{enumerate}
-        \item \emph{Background Modelling:} In video surveillance data, background is like low-rank slowing varying signal, and the noise (or sparse components) are like foregrounds~\cite{roy2024rsvddpd}.
-        \item \emph{Gene Expression:} Gene expression matrices are typically partially completed, and outliers exist due to lack of precise measurements. The low-rank component provides underlying biological factors~\cite{linderman2022ALRA}.
-    \end{enumerate}
-\end{frame}
-
-
-
-\thanksframe{Core Challenges}
-
-\begin{frame}{Robust Singular Value Decomposition}
-    \begin{itemize}
-        \item The classical SVD is not robust to outliers.
-        \item We need a robust SVD method to estimate the low-rank component $\bb{L}$.
-    \end{itemize}
-
-    \alert{\emph{Assume that the rank $r$ is known.}}
-
-    \pause
-    Then,
-    \begin{equation*}
-        X_{ij} = \sum_{k=1}^r U_{ik} D_{kk} V_{jk} + E_{ij} = \sum_{k=1}^r a_{ik} b_{jk} + E_{ij},
-    \end{equation*}
-    \pause
-    \noindent Fix $j$, and get 
-    \begin{equation*}
-        (X_{\cdot j})_{n \times 1} = \bb{A}_{n \times r} (B_{j\cdot})_{r \times 1} + E_{\cdot j}
-    \end{equation*}
-    \noindent Assuming $\bb{A}$ is known, we can estimate each $(B_{j\cdot})$ by solving a \alert{robust} regression problem.
-\end{frame}
-
-\begin{frame}{Robust SVD: The Iterative Regression}
-    \includegraphics[width = \textwidth]{../../figures/thesis_slides/diagram.png}
-
-    \begin{enumerate}
-        \item Assume that rank $r$ is known.
-        \item Initialize $\bb{A}_0 = \bb{A}$ and $\bb{B}_0 = \bb{B}$ using classical SVD (or random orthogonal matrices, scaled by the singular values).
-        \item Given $A_{t}$, estimate $B_{t+1}$ by solving $p$ robust multiple linear regression problems.
-        \item Given $B_{t+1}$, estimate $A_{t+1}$ by solving $n$ robust multiple linear regression problems.
-        \item Repeat until convergence.
-    \end{enumerate}
-\end{frame}
-
-
-\begin{frame}{What if $r$ is unknown?}
-
-    \textbf{Naive Implementation}
-    Since $r$ is also the number of true non-zero regression coefficients, we can use regression variable selection methods (e.g., LASSO, SCAD, Knockoffs, etc.)
-
-    \pause
-    \vspace*{1em}
-    \textcolor{red}{\textbf{Problem:}} Selected variables may be different for different choices of $j = 1, \dots, p$ -- there is no single, shared $r$.
-
-    \pause
-    \vspace*{0.5em}
+\begin{frame}{Evaluating Large Language Models}
     \begin{center}
-        \alert{Two broad strategies dominate the literature}:
+        \emph{``With millions of models available, how do we systematically know what to use when?''}
     \end{center}
-    \begin{enumerate}
-        \item \textbf{Information criteria} -- penalize objective function $d(\cdot)$ analytically, in closed form.
-        \item \textbf{Computational / resampling approaches} -- remove part of the data, refit, and measure prediction error on the held-out part.
-    \end{enumerate}
-\end{frame}
-
-% \begin{frame}{Approach 1: Information Criteria}
-%     \begin{equation*}
-%         C(r) = d(\bb{X}, \widehat{\bb{L}}_r) + r a(\hat{\sigma}) g(n, p).
-%     \end{equation*}
-%     \noindent The rank is estimated as $\widehat{r} = \argmin_r C(r)$, and $\widehat{\bb{L}}_r$ from the rank $r$ approximation from SVD, $a(\cdot)$ is an appropriate function, and $g(\cdot)$ is the penalty.
-
-%     \pause
-%     \begin{itemize}
-%         \item Examples: AIC \cite{akaike1973information}, BIC \cite{schwarz1978estimating}, and the panel-data criteria PC1--PC3, IC1--IC3 of \cite{bai2002determining}.
-%         \item A related family: hard/soft \alert{thresholding} of singular values \cite{shabalin2013reconstruction, gavish2014optimal, choi2017selecting, xu2021adaptive}.
-%         \pause
-%         \item[\textcolor{red}{$\times$}] \textbf{Fast, closed-form} -- but classical criteria is built on $\Vert \bb{X} - \widehat{\bb{L}}_r\Vert_F^2$: \alert{a single outlier can dominate this term} and derail the whole criterion, \emph{even if $\widehat{\bb{L}}_r$ itself comes from a robust SVD}.
-%     \end{itemize}    
-% \end{frame}
-
-% \begin{frame}{Approach 2: Computational Approach}
-%     \begin{itemize}
-%         \only<1>{\item \textbf{Cross-validation / resampling}: hold out a subset of entries (or rows/columns), refit a rank-$r$ approximation on the rest, and measure prediction error on the held-out part -- repeat over folds and choose $r$ minimizing the prediction error.}
-%         \only<2>{
-%             \item Wold-style (or speckled) \cite{wold1978crossvalidation}. The removal of entries happen at each cell / entry level.
-%         }
-%         \only<3>{
-%             \item Eastment--Krzanowski \cite{eastment1982crossvalidation}, Gabriel-style \cite{gabriel2002lebiplot}, and bi-cross-validation \cite{owen2009bi}. The removal of entries happen at each row / column / block levels.
-%         }
-%     \end{itemize}
-%     \only<2>{
-%         \begin{center}
-%             \begin{tikzpicture}[scale=0.55, transform shape]
-%             \tikzstyle{every node}=[font=\sffamily]
-%             
-%             % Legend
-%             \node[fill=blue!15, draw=black, minimum width=2.5cm, minimum height=0.6cm] at (4, 5.5) {Training Entries (Fit Robust SVD)};
-%             \node[fill=red!50, draw=black, minimum width=2.5cm, minimum height=0.6cm] at (11, 5.5) {Held-out (Measure Error)};
-%             
-%             % Matrix 1 (Fold 1)
-%             \begin{scope}[xshift=0cm]
-%                 \fill[blue!15] (0,0) rectangle (4,4);
-%                 % Held out cells
-%                 \fill[red!50] (1,2) rectangle (2,3);
-%                 \fill[red!50] (3,0) rectangle (4,1);
-%                 \fill[red!50] (0,3) rectangle (1,4);
-%                 \fill[red!50] (2,1) rectangle (3,2);
-%                 \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%                 \draw[thick] (0,0) rectangle (4,4);
-%                 \node at (2, -0.8) {\large \textbf{Fold 1}};
-%             \end{scope}
-% 
-%             \node at (5, 2) {\Huge $\rightarrow$};
-% 
-%             % Matrix 2 (Fold 2)
-%             \begin{scope}[xshift=6cm]
-%                 \fill[blue!15] (0,0) rectangle (4,4);
-%                 % Held out cells
-%                 \fill[red!50] (0,1) rectangle (1,2);
-%                 \fill[red!50] (2,3) rectangle (3,4);
-%                 \fill[red!50] (1,0) rectangle (2,1);
-%                 \fill[red!50] (3,2) rectangle (4,3);
-%                 \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%                 \draw[thick] (0,0) rectangle (4,4);
-%                 \node at (2, -0.8) {\large \textbf{Fold 2}};
-%             \end{scope}
-% 
-%             \node at (11, 2) {\Huge $\rightarrow \dots$};
-% 
-%             % Matrix 3 (Fold K)
-%             \begin{scope}[xshift=12cm]
-%                 \fill[blue!15] (0,0) rectangle (4,4);
-%                 % Held out cells
-%                 \fill[red!50] (2,0) rectangle (3,1);
-%                 \fill[red!50] (0,2) rectangle (1,3);
-%                 \fill[red!50] (1,3) rectangle (2,4);
-%                 \fill[red!50] (3,1) rectangle (4,2);
-%                 \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%                 \draw[thick] (0,0) rectangle (4,4);
-%                 \node at (2, -0.8) {\large \textbf{Fold $K$}};
-%             \end{scope}
-%             \end{tikzpicture}
-%         \end{center}
-%     }
-% 
-%     \only<3>{
-%         \begin{center}
-%         \begin{tikzpicture}[scale=0.55, transform shape]
-%         \tikzstyle{every node}=[font=\sffamily]
-%         
-%         % Legend
-%         \node[fill=blue!15, draw=black, minimum width=2.5cm, minimum height=0.6cm] at (4, 5.5) {Training Entries (Fit Robust SVD)};
-%         \node[fill=red!50, draw=black, minimum width=2.5cm, minimum height=0.6cm] at (11, 5.5) {Held-out Rows/Cols (Measure Error)};
-%         
-%         % Matrix 1 (Fold 1)
-%         \begin{scope}[xshift=0cm]
-%             \fill[blue!15] (0,0) rectangle (4,4);
-%             
-%             % Hold out Row 2 and Column 3
-%             \fill[red!50] (0,2) rectangle (4,3); % Row 2
-%             \fill[red!50] (2,0) rectangle (3,4); % Col 3
-%             
-%             \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%             \draw[thick] (0,0) rectangle (4,4);
-%             \node at (2, -0.8) {\large \textbf{Fold 1}};
-%         \end{scope}
-% 
-%         \node at (5, 2) {\Huge $\rightarrow$};
-% 
-%         % Matrix 2 (Fold 2)
-%         \begin{scope}[xshift=6cm]
-%             \fill[blue!15] (0,0) rectangle (4,4);
-%             
-%             % Hold out Row 4 and Column 1
-%             \fill[red!50] (0,0) rectangle (4,1); % Row 4
-%             \fill[red!50] (0,0) rectangle (1,4); % Col 1
-%             
-%             \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%             \draw[thick] (0,0) rectangle (4,4);
-%             \node at (2, -0.8) {\large \textbf{Fold 2}};
-%         \end{scope}
-% 
-%         \node at (11, 2) {\Huge $\rightarrow \dots$};
-% 
-%         % Matrix 3 (Fold K)
-%         \begin{scope}[xshift=12cm]
-%             \fill[blue!15] (0,0) rectangle (4,4);
-%             
-%             % Hold out Row 1 and Column 4
-%             \fill[red!50] (0,3) rectangle (4,4); % Row 1
-%             \fill[red!50] (3,0) rectangle (4,4); % Col 4
-%             
-%             \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%             \draw[thick] (0,0) rectangle (4,4);
-%             \node at (2, -0.8) {\large \textbf{Fold $K$}};
-%         \end{scope}
-%         \end{tikzpicture}
-%         \end{center}
-%     }
-% \end{frame}
-
-% \begin{frame}{Approach 2: Computational Approach}
-%     \begin{itemize}
-%         \item \textbf{Cross-validation / resampling}: hold out a subset of entries (or rows/columns), refit a rank-$r$ approximation on the rest, and measure prediction error on the held-out part -- repeat over folds and choose $r$ minimizing the prediction error.
-%         \item Eastment--Krzanowski \cite{eastment1982crossvalidation}, Gabriel-style \cite{gabriel2002lebiplot}, and bi-cross-validation \cite{owen2009bi}. The removal of entries happen at each row / column / block levels.
-%     \end{itemize}
-
-%     \begin{center}
-%     \begin{tikzpicture}[scale=0.55, transform shape]
-%     \tikzstyle{every node}=[font=\sffamily]
-    
-%     % Legend
-%     \node[fill=blue!15, draw=black, minimum width=2.5cm, minimum height=0.6cm] at (4, 5.5) {Training Entries (Fit Robust SVD)};
-%     \node[fill=red!50, draw=black, minimum width=2.5cm, minimum height=0.6cm] at (11, 5.5) {Held-out Rows/Cols (Measure Error)};
-    
-%     % Matrix 1 (Fold 1)
-%     \begin{scope}[xshift=0cm]
-%         \fill[blue!15] (0,0) rectangle (4,4);
-        
-%         % Hold out Row 2 and Column 3
-%         \fill[red!50] (0,2) rectangle (4,3); % Row 2
-%         \fill[red!50] (2,0) rectangle (3,4); % Col 3
-        
-%         \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%         \draw[thick] (0,0) rectangle (4,4);
-%         \node at (2, -0.8) {\large \textbf{Fold 1}};
-%     \end{scope}
-
-%     \node at (5, 2) {\Huge $\rightarrow$};
-
-%     % Matrix 2 (Fold 2)
-%     \begin{scope}[xshift=6cm]
-%         \fill[blue!15] (0,0) rectangle (4,4);
-        
-%         % Hold out Row 4 and Column 1
-%         \fill[red!50] (0,0) rectangle (4,1); % Row 4
-%         \fill[red!50] (0,0) rectangle (1,4); % Col 1
-        
-%         \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%         \draw[thick] (0,0) rectangle (4,4);
-%         \node at (2, -0.8) {\large \textbf{Fold 2}};
-%     \end{scope}
-
-%     \node at (11, 2) {\Huge $\rightarrow \dots$};
-
-%     % Matrix 3 (Fold K)
-%     \begin{scope}[xshift=12cm]
-%         \fill[blue!15] (0,0) rectangle (4,4);
-        
-%         % Hold out Row 1 and Column 4
-%         \fill[red!50] (0,3) rectangle (4,4); % Row 1
-%         \fill[red!50] (3,0) rectangle (4,4); % Col 4
-        
-%         \draw[step=1cm,black,very thin] (0,0) grid (4,4);
-%         \draw[thick] (0,0) rectangle (4,4);
-%         \node at (2, -0.8) {\large \textbf{Fold $K$}};
-%     \end{scope}
-%     \end{tikzpicture}
-%     \end{center}
-% \end{frame}
-
-% \begin{frame}{Cross-validation Challenges}
-%     \begin{itemize}
-%         \item Using classical SVD leads to non-robust selection of rank.
-%         \item Can be robustified by swapping in a robust SVD at every fold \cite{alarcon2022cv} $\ldots$
-%         \item[\textcolor{red}{$\times$}] $\ldots$ \alert{but this is computationally prohibitive}:
-%         \begin{itemize}
-%             \item Gabriel-style CV on a modest $50 \times 40$ matrix needs $\approx 2000$ SVDs.
-%             \item At $\approx 1$ second per robust SVD, rank estimation alone takes $\approx 33$ minutes.
-%         \end{itemize}
-%         \pause
-%         \item One idea is to perform one full-rank (i.e., upto $\min(n,p)$) $\widehat{\bb{X}}$ from a single robust SVD of $\bb{X}$, which replaces outliers with reasonable predictions. Then apply cross-validation with classical SVD on $\widehat{\bb{X}}$, as it is free of outliers -- \alert{but still slower than IC.}
-%     \end{itemize}
-% \end{frame}
-
-
-\begin{frame}{Landscape of Rank-Selection Methods}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.62, transform shape]
-        \tikzstyle{every node}=[font=\sffamily]
-
-        % "Sweet spot" quadrant tint (fast AND robust)
-        % \fill[green!8] (7,7) rectangle (10.4,10.2);
-
-        % Axes
-        \only<1->{\draw[->, thick] (0,0) -- (10,0) node[right, font=\bfseries\small] {Computational Efficiency};
-        \draw[->, thick] (0,0) -- (0,10) node[above, font=\bfseries\small] {Robustness};}
-
-        % --- Classical closed-form information criteria (fast, not robust) ---
-        \only<2->{\node[circle, fill=red!40, draw=black, inner sep=2.2pt] (aic) at (10.5, 1) {};
-        \node[right, xshift=0.75em, align=center] at (aic) {AIC, BIC, PC$_p$, IC$_p$};}
-
-        \only<2->{\node[circle, fill=red!40, draw=black, inner sep=2.2pt] (thresh) at (9.5, 2.8) {};
-        \node[right, xshift=0.7em, align=center] at (thresh) {Thresholding};}
-
-        % --- Classical (non-robust) cross-validation family ---
-        \only<3->{\node[circle, fill=blue!35, draw=black, inner sep=2.2pt] (wold) at (2.2, 3) {};
-        \node[right, xshift=0.5em, align=center] at (wold) {Wold CV (cell-wise)};}
-
-        \only<3->{\node[circle, fill=blue!35, draw=black, inner sep=2.2pt] (block) at (3, 4) {};
-        \node[right, xshift=0.5em, align=center] at (block) {Gabriel style \\ Bi-CV};}
-
-        % % --- Robustified variants (robust, but slow) ---
-        \only<4->{\node[circle, fill=green!45!black!40, draw=black, inner sep=2.2pt] (hybrid) at (5, 7) {};
-        \node[left, xshift =-0.7em, align=center] at (hybrid) {Robust SVD once,\\then classical CV};}
-
-        \only<4->{\node[circle, fill=green!45!black!40, draw=black, inner sep=2.2pt] (robcv) at (0.9, 8.9) {};
-        \node[right, xshift=0.7em, align=center] at (robcv) {Robustified CV\\(Robust SVD / fold)};}
-
-        % --- DICMR (ours): fast AND robust ---
-        \only<5->{\node[star, star points=5, star point ratio=2.25, fill=yellow!80!orange, draw=black, inner sep=3pt] (dicmr) at (9, 8.9) {};
-        \node[left=6pt, font=\small\bfseries, align=center] at (dicmr) {DICMR\\(ours)};}
-    \end{tikzpicture}
-    \end{center}
-
-    \vspace*{0.3em}
-    \tiny
-    \noindent AIC \cite{akaike1973information}; BIC \cite{schwarz1978estimating}; PC$_p$/IC$_p$ \cite{bai2002determining}; SV thresholding \cite{shabalin2013reconstruction, gavish2014optimal, choi2017selecting, xu2021adaptive}; Wold-style CV \cite{wold1978crossvalidation}; Eastment--Krzanowski \cite{eastment1982crossvalidation}, Gabriel-style \cite{gabriel2002lebiplot}, Bi-CV \cite{owen2009bi}; Robustified CV \cite{alarcon2022cv}.
-\end{frame}
-
-
-% \begin{frame}{Other Approaches}
-%     \begin{itemize}
-%         \item \textbf{The ``Elbow'' method} \cite{thorndike1953elbow}: eyeball the scree plot of singular values for a visible drop. Simple, but subjective, and ill-defined under contamination.
-%         \item \textbf{Bayesian model averaging} over the rank and the SVD components \cite{hoff2007model}.
-%         \item \textbf{Spectral regularization} / nuclear-norm penalization with soft-imputation \cite{mazumder2010spectral}.
-%         \pause
-%         \item[\textcolor{red}{$\times$}] None of these were designed with robustness to outliers in mind.
-%     \end{itemize}
-% \end{frame}
-
-\thanksframe{Divergence Information Criterion for Matrix Rank}
-
-\begin{frame}{Robust SVD Objective function}
-    \small
-    \begin{definition}
-        \cite{basu1998dpd} defined the \emph{density power divergence} between two probability densities $f$ and $g$ as 
-        \begin{equation*}
-            d_\alpha(f, g) = \int f^{1+\alpha} - \left(1 + \frac{1}{\alpha} \right)\int f^\alpha g + \frac{1}{\alpha}\int g^\alpha,
-        \end{equation*}        
-        \noindent where $\alpha > 0$ is the robustness parameter.
-    \end{definition}
     \pause
-
-    \noindent In the Robust SVD context, let $f$ be the model density, $\theta = (\bb{U}, \bb{D}, \bb{V}, \sigma^2)$ be parameters from SVD. Then,
-    \begin{equation*}
-        H_\alpha(\bb{\theta}) = \frac{1}{\sigma^\alpha} \left[ \int f^{1+\alpha} - \left( 1 + \frac{1}{\alpha} \right) \frac{1}{np}\sum_{i=1}^n\sum_{j=1}^p f^\alpha\left( \frac{X_{ij} - (\bb{UDV}\tr)_{ij}}{\sigma} \right)\right].
-    \end{equation*} 
-\end{frame}
-
-
-% \begin{frame}{Derivation}
-%     \small
-%     \only<1->{DIC is simply unbiased estimate of $Q_\alpha(\widehat{\theta})$, where
-%     \begin{equation*}
-%         Q_\alpha(\theta) = \mathbb{E}_{\bb{X}}(H_\alpha(\theta)), \text{ for all } \theta \in \Theta
-%     \end{equation*}}
-%     \vspace*{-1em}
-%     \begin{align*}
-%         \only<2->{Q_\alpha(\bbhat{U}, \bbhat{D}, \bbhat{V}, \hat{\sigma}^2) 
-%         & = \E\left( Q_\alpha(\bbhat{U}, \bbhat{D}, \bb{V}, \hat{\sigma}^2) \mid \bb{V} = \bbhat{V} \right)}\\
-%         & \only<3->{= \E\left( \E\left( H_\alpha(\bbhat{U}, \bbhat{D}) + \dfrac{1}{n}\hat{\sigma}^{-\alpha} \trace(\bb{V}\tr \bb{V}) \dfrac{C_{2\alpha}}{C_\alpha} \right) \mid \bb{V} = \bbhat{V} \right)}\\
-%         & \only<4->{= \E\left( H_\alpha(\hat{\theta}) + \dfrac{r}{n}\hat{\sigma}^{-\alpha}\dfrac{C_{2\alpha}}{C_\alpha} \right)}\\
-%         & \only<5->{= \E\left( H_\alpha(\hat{\theta}) + \dfrac{r}{p}\hat{\sigma}^{-\alpha}\dfrac{C_{2\alpha}}{C_\alpha} \right), \text{ by symmetry}}\\
-%         & \only<6->{= \E\left( \underbrace{ H_\alpha(\hat{\theta}) + r \dfrac{(1/n+1/p)}{2}\hat{\sigma}^{-\alpha}\dfrac{C_{2\alpha}}{C_\alpha}}_{\blue{\mathrm{DICMR}_{\alpha,1}(r)}} \right)}
-%     \end{align*}
-% \end{frame}
-
-
-\begin{frame}{Divergence Information Criterion for Matrix Rank}
-    \small
-    \begin{definition}
-        The \emph{Divergence Information Criterion for Matrix Rank} (DICMR) is defined as
-        \begin{equation*}
-            \mathrm{DICMR}_{\alpha,1}(r) = H_\alpha(\hat{\theta}) + r \dfrac{(1/n+1/p)}{2}\hat{\sigma}^{-\alpha}\dfrac{C_{2\alpha}}{C_\alpha},
-        \end{equation*}
-        where $C_\alpha = \int f^{1+\alpha}$.
-    \end{definition}
-
-    \vspace*{0.5em}
-    The rank is estimated as $\widehat{r} = \argmin_r \mathrm{DICMR}_{\alpha,1}(r)$.
-
-    \pause
-    \vspace*{0.5em}
-    DICMR is simply unbiased estimate of $Q_\alpha(\widehat{\theta})$, where $Q_\alpha(\theta) = \mathbb{E}_{\bb{X}}(H_\alpha(\theta))$. 
-
-    Conditioning on $\bb{V}$, the penalty term depends on the gram matrix $\trace (\bb{V}\tr \bb{V})$, which is $r$ due to orthogonalization. 
-\end{frame}
-
-\begin{frame}{Assumptions}
-    \begin{enumerate}
-        \item The model density $f$ is symmetric about $0$, decreasing in $\vert x\vert$ and is differentiable in $\vert x\vert$.
-        \item $\sup_{x \in \mathbb{R}} \max\left\{ \vert f^\alpha(x)\nabla \log(f(x)) \vert, \vert x f^\alpha(x)\nabla \log(f(x)) \vert \right\} < \infty$.
-        \item True noise variance $\sigma^2 \asymp (np)^{-1/2}$. 
-        \item Estimated noise variance $\hat{\sigma}^2$ lies between $[\sigma^2_{\min}, \sigma^2_{\max}]$ with $\sigma^2_{\min} \asymp (np)^{-1/2}$ and $\sigma^2_{\max} \asymp 1$. 
-    \end{enumerate}
-    \pause
-
-    \vspace*{1em}
-    Standard $f$ ensures (1) and (2) holds, e.g., Gaussian, $t$, logistic, etc.\\
-
-    \vspace*{0.5em}
-    Assumption 3 is \alert{necessary}, \cite{shabalin2013reconstruction} showed with any larger error variance, the singular values (or their functions) cannot be consistently estimated.
-\end{frame}
-
-\begin{frame}{Underestimation \& Overestimation Probability}
-    \footnotesize
-    \begin{theorem}[Simplified]
-        Consider a criterion of the form
-        \begin{equation*}
-            C_\alpha(r) = H_\alpha(\hat{\theta}) + r \gamma_{n,p} \widehat{\sigma}^{-\alpha},
-        \end{equation*}
-        \noindent where $\gamma_{n,p} > 0$ is a sequence of positive constants.
-
-        \vspace*{0.5em}
-        \textbf{Underestimation:} Suppose $r < r^\ast$, the true rank, and $\sigma^\ast_{r,\alpha} \geq \sigma(1 + O(1)), \gamma_{n,p} = o(1)$. Then,
-        \begin{equation*}
-            \prob(C_\alpha(r) \leq C_\alpha(r^\ast))
-            \leq C_1 \exp\left( -npC_2 + C_3 (n+p+1)r^\ast\log(np) \right).
-        \end{equation*}
-
-        \pause
-        \vspace*{0.5em}
-        \textbf{Overestimation:} Pick any $r \in (r^\ast, r_{\max}]$. Then,
-        \begin{equation*}
-            \prob(C_\alpha(r) \leq C_\alpha(r^\ast)) \leq \max\{ B(r_{\max}), B(r^\ast) \},
-        \end{equation*}
-        \noindent where $B(r) = C_5 \exp\left( -npC_6 \gamma_{n,p}^2 + C_7 ((n+p+1)r+1)\log(np) \right)$.
-
-        \vspace*{0.5em}
-        \noindent $C_1, \dots, C_7$ are generic positive constants, free of $n, p$ and $r$.
-    \end{theorem}
-\end{frame}
-
-\begin{frame}{The Second variant of DICMR}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.85, transform shape]
-        % Define colors for the zones
-        \colorlet{overcolor}{red!15}
-        \colorlet{undercolor}{blue!15}
-        \colorlet{safecolor}{green!15}
-
-        % 1. Overestimation Region (Left)
-        \fill[overcolor] (0,0) rectangle (4.5, 2.5);
-        \node[red!80!black, align=center, font=\small\bfseries] at (2.25, 1.8) {Overestimation Risk};
-        \node[red!80!black, align=center, font=\footnotesize] at (2.25, 1.0) {Penalty too weak:\\Noise spikes \\ hallucinate rank};
-
-        % 2. Selection Consistency Region (Middle)
-        \fill[safecolor] (4.5,0) rectangle (9.5, 2.5);
-        \node[green!60!black, align=center, font=\small\bfseries] at (7, 1.8) {Selection Consistency};
-        \node[green!60!black, align=center, font=\footnotesize] at (7, 1.0) {The ``Sweet Spot''\\$\text{DICMR}_{\alpha,2}$};
-
-        % 3. Underestimation Region (Right)
-        \fill[undercolor] (9.5,0) rectangle (14, 2.5);
-        \node[blue!80!black, align=center, font=\small\bfseries] at (11.75, 1.8) {Underestimation Risk};
-        \node[blue!80!black, align=center, font=\footnotesize] at (11.75, 1.0) {Penalty too strong:\\True signal \\ is suppressed};
-
-        % The Axis
-        \draw[->, thick] (0,0) -- (14.5,0) node[right, font=\bfseries] {$\gamma_{n,p}$};
-
-        % Lower Bound Boundary (Theorem 2)
-        \draw[thick, dashed, red!80!black] (4.5,-0.5) -- (4.5,3);
-        \node[below, align=center, font=\small] at (4.5, -0.5) {\textbf{Lower Bound} (Thm 2) \\ $\approx \sqrt{\frac{n+p}{np}\log(np)}$};
-
-        % Upper Bound Boundary (Theorem 1)
-        \draw[thick, dashed, blue!80!black] (9.5,-0.5) -- (9.5,3);
-        \node[below, align=center, font=\small] at (9.5, -0.5) {\textbf{Upper Bound} (Thm 1) \\ $o(1)$ as $n,p \to \infty$};
-
-        % Explanatory Brace for the r_max limitation
-        \draw[decorate,decoration={brace,amplitude=6pt,mirror}, xshift=0pt, yshift=-1.8cm, thick, darkgray]
-        (4.5,0) -- (9.5,0) node [midway, yshift=-0.8cm, align=center, font=\footnotesize\bfseries, darkgray] {
-            Zone exists only if $r_{\max}$ is constant. \\ If $r = O(\min(n,p))$, lower bound shifts right and gap vanishes!
-        };
-        
-        % DICMR star
-        \node[star, star points=5, star point ratio=2.25, fill=yellow!80!orange, draw=black, inner sep=2pt] at (7, 2.5) {};
-
-    \end{tikzpicture}
-    \end{center}
-
-    \pause
-    \begin{equation*}
-        \text{DICMR}_{\alpha,2}(r) := H_{\alpha}(\bbhat{\theta}_{r,\alpha}) + \dfrac{r \sqrt{(n+p) \log(np)}}{2\sqrt{np}} \widehat{\sigma}_{r,\alpha}^{-\alpha} C^f_{2\alpha}/C^f_{\alpha}
-    \end{equation*}
-\end{frame}
-
-
-\begin{frame}{B-Robustness}
-    \begin{theorem}
-        Consider a criterion of the form
-        \begin{equation*}
-            C_\alpha(r) = H_\alpha^{(r)}(\hat{\theta}) + r \gamma_{n,p} \widehat{\sigma}^{-\alpha},
-        \end{equation*}
-        \noindent where $\gamma_{n,p} > 0$ is a sequence of positive constants. The model selection criterion $C_\alpha(r)$ is first-order B-robust for any $\alpha > 0$, provided that the corresponding $\mathrm{rSVDdpd}$ estimator (i.e., the iterative method to estimate $\hat{\theta}$ by minimizing DPD) is B-robust, and $\gamma_{n,p} = o(1)$.
-    \end{theorem}
-\end{frame}
-
-
-
-\thanksframe{Experimental Results}
-
-
-% \begin{frame}{Simulation Settings}
-%     \begin{itemize}
-%         \item Random orthogonal matrices as left (and right) singular vectors.
-%         \item Two settings: (i) First $r$ singular values are $1$, rest are $0$. (ii) The singular values are $2, 1 + (r-2)/(r-1), \dots, 1$, and rest are $0$.
-%         \item Noise entries are i.i.d. normal with mean zero and variance $\sigma_e^2 = \mathbb{E}(\Vert \bb{L}\Vert_F^2) / (np \times \text{SNR})$.
-%         \item SNR levels are $2, 4$ and $10$. Randomly chosen $5\%, 10\%$ or $20\%$ entries are contaminated with a value twice of the maximum.
-%     \end{itemize}
-% \end{frame}
-
-\begin{frame}{Simulation Results}
-
-    {
-        \centering
-        \includegraphics[width = 0.8\textwidth]{../../figures/rank_rsvddpd/exact_rank_recovery_eigsame.pdf}
-    }
-
-    \begin{enumerate}
-        \item SNR levels are $2, 4$ and $10$. Randomly chosen $5\%, 10\%$ or $20\%$ outliers.
-        \item First $r$ singular values are $1$, rest are $0$.
-    \end{enumerate}
-\end{frame}
-
-\begin{frame}{Computational Complexity}
-    \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/computation_time.pdf}
-
-    \textbf{Key takeaway:} DICMR is \alert{much faster} and \alert{achieves near perfect} rank selection for large dimensional matrices.
-\end{frame}
-
-% \begin{frame}{Finite-Sample Tuning: The Plateau Heuristic}
-%     \footnotesize
-%     Asymptotic consistency holds for a family of criteria scaled by a constant $c > 0$:
-%     \begin{equation*}
-%         \tilde{C}_{\alpha}(r) = H_{r,\alpha}(\bbhat{\theta}_{r,\alpha}) + c \cdot r \hat{\sigma}_{r,\alpha}^{-\alpha} \frac{\sqrt{(n+p)\log(np)}}{\sqrt{np}},
-%     \end{equation*}
-%     \noindent but for finite $n, p$ it needs careful tuning: $c$ too small $\implies$ Overestimation, $c$ too large $\implies$ Underestimation.
-
-%     \vspace*{0.3em}
-%     \textbf{The Plateau Heuristic:} Evaluate optimal rank $r(c)$ over a grid of $c$. The true rank is highly stable against perturbations, corresponding to the \textbf{widest flat region}~\cite{hallin2007determining}.
-
-%     \begin{center}
-%     \begin{tikzpicture}[scale=0.72, transform shape]
-%         % Axes
-%         \draw[->, thick] (0,0) -- (9,0) node[right, font=\bfseries] {$c$};
-%         \draw[->, thick] (0,0) -- (0,3.5) node[above, font=\bfseries, yshift=1cm] {Selected Rank $r(c)$};
-
-%         % Ticks
-%         \foreach \y in {1,2,3,4,5} \draw (2pt,\y*0.6) -- (-2pt,\y*0.6) node[left] {$\y$};
-        
-%         % The Step Function Lines
-%         \draw[thick, blue] (0, 3.0) -- (0.8, 3.0);
-%         \draw[dotted, thick, blue] (0.8, 3.0) -- (0.8, 2.4);
-        
-%         \draw[thick, blue] (0.8, 2.4) -- (1.8, 2.4);
-%         \draw[dotted, thick, blue] (1.8, 2.4) -- (1.8, 1.8);
-        
-%         % The Plateau (Highlighted)
-%         \draw[line width=1.8mm, green!60!black] (1.8, 1.8) -- (6.5, 1.8);
-%         \node[above, green!60!black, font=\small\bfseries] at (4.15, 1.9) {Widest Plateau $\implies \hat{r} = 3$};
-        
-%         \draw[dotted, thick, blue] (6.5, 1.8) -- (6.5, 1.2);
-        
-%         \draw[thick, blue] (6.5, 1.2) -- (7.5, 1.2);
-%         \draw[dotted, thick, blue] (7.5, 1.2) -- (7.5, 0.6);
-        
-%         \draw[thick, blue] (7.5, 0.6) -- (8.5, 0.6);
-
-%         % Annotations with Braces
-%         \draw[decorate,decoration={brace,amplitude=5pt},yshift=4pt, thick, darkgray] (0, 3.0) -- (1.8, 3.0) node [midway, yshift=0.5cm, font=\footnotesize, align=center, yshift = 0.5cm] {Overestimation \\ (Noise included)};
-        
-%         \draw[decorate,decoration={brace,amplitude=5pt},yshift=4pt, thick, darkgray] (6.5, 1.2) -- (8.5, 1.2) node [midway, yshift=0.5cm, font=\footnotesize, align=center, yshift = 0.5cm] {Underestimation \\ (Signal lost)};
-        
-%     \end{tikzpicture}
-%     \end{center}
-% \end{frame}
-
-
-\begin{frame}{Bond Yield Data: Classical Criteria Find Nothing}
-    \footnotesize
-    \begin{center}
-        \includegraphics[width = 0.72\textwidth]{../../figures/rank_rsvddpd/results_bond_yield_rank.pdf}
-    \end{center}
-
-    \vspace*{0.3em}
-    \begin{itemize}
-        \item Every classical criterion picks $\widehat{r} = p = 12$ in \alert{both} windows (calm 2005--2009, and 2005--2015 spanning the Greek crisis): with $n \gg p$, their penalty is too weak to ever compress.
-        \item DICMR / DICMR$_2$ instead recover a compact structure: rank $3$ in the calm window, rank $2$ once the Greek crisis is included -- consistent with the textbook level/slope/curvature factor structure of yield curves.
-    \end{itemize}
-\end{frame}
-
-% \begin{frame}{Gene Expression: Why It Matters}
-%     \small
-%     \begin{itemize}
-%         \item RNA-sequencing data: rows are patient samples, columns are genes -- a handful of shared biological factors should drive a low-rank signal.
-%         \item Sequencing is costly, and combining multiple studies creates \alert{block-missing} patterns (some patients profiled on all genes, some genes profiled on all patients) -- a genuine matrix completion problem, not just random missingness.
-%         \item TCGA PAN-Cancer RNA-seq dataset \cite{gene_expression_data}: $801$ patient samples $\times$ $20{,}531$ genes, spanning $5$ cancer types, log2-normalized.
-%     \end{itemize}
-
-%     \begin{center}
-%         \includegraphics[width = 0.65\textwidth]{../../figures/rank_rsvddpd/gene_matrix_masked_data.pdf}
-%     \end{center}
-% \end{frame}
-
-% \begin{frame}{Gene Expression: Completions Compared}
-%     \small
-%     \begin{itemize}
-%         \item Train on a random $100 \times 2000$ block $\bb{Z}_{11}$; predict the held-out block $\bb{X}_{22}$ (below the dashed line) via $\bbhat{X}_{22} = \bb{X}_{21} [\bbhat{L}_{r,\alpha}]_{11}^{+} \bb{X}_{12}$.
-%         \item Several specialized methods collapse the held-out block to a near-constant value or show streaky artifacts; classical SVD and rSVDdpd stay coherent with the observed pattern.
-%     \end{itemize}
-
-%     \begin{center}
-%     \includegraphics[width = 0.77\textwidth]{../../figures/rank_rsvddpd/gene_matrix_methods_completion.pdf}
-%     \end{center}
-% \end{frame}
-
-% \begin{frame}{Gene Expression: Accuracy Comparison}
-%     \small
-%     \begin{center}
-%     \begin{tabular}{lr}
-%         \toprule
-%         \textbf{Method} & \textbf{Relative RMSE} \\
-%         \midrule
-%         llsImpute \cite{llsImpute_method} & $1.2418$ \\
-%         scImpute \cite{scImpute_method} & $0.7497$ \\
-%         ALRA \cite{linderman2022ALRA} & $0.7468$ \\
-%         MAGIC \cite{MAGIC_method} & $0.0881$ \\
-%         knnImpute \cite{knnImpute_method} & $0.0365$ \\
-%         SAVER \cite{SAVER_method} & $0.0256$ \\
-%         SVD & $0.0215$ \\
-%         rSVDdpd (DICMR$_{\alpha,1}$); $\hat{r} = 2$ (ours) & $0.0205$ \\
-%         rSVDdpd (DICMR$_{\alpha,2}$); $\hat{r} = 7$ (ours) & $\mathbf{0.0186}$ \\
-%         \bottomrule
-%     \end{tabular}
-%     \end{center}
-
-%     \pause
-%     \begin{itemize}
-%         \item Relative RMSE $= \Vert \bb{X}_{22} - \bbhat{X}_{22}\Vert_F^2 / \Vert \bb{X}_{22}\Vert_F^2$, on the original (un-normalized) scale.
-%         \item[\alert{$\checkmark$}] rSVDdpd + DICMR$_{\alpha,2}$ gives the lowest error; closest contenders are SAVER, classical SVD, and knnImpute.
-%     \end{itemize}
-% \end{frame}
-
-
-
-\begin{frame}{Recommender Systems: Filling in the Blanks}
-    \small
-    \begin{itemize}
-        \item MovieLens 100k, restricted to $50$ active users $\times$ $120$ popular movies ($75\%$ observed).
-        % \item Warm-started completion (\texttt{svdImpute}), then a robust rank-$2$ factorization (\texttt{rSVDdpd}, $\alpha = 0.5$) fills in the rest.
-        \item Rows/columns sorted by their loading on the first robust factor -- the same sort reveals a smooth gradient in \emph{both} panels.
-    \end{itemize}
-
-    \begin{center}
-        \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/results_reco_completion.pdf}
-    \end{center}
-\end{frame}
-
-\begin{frame}{Recommender Systems: Are the Factors Meaningful?}
-    \small
-    A numerically low rank is only useful if the recovered factors correspond to something real -- so look at which movies load most heavily on each robust singular vector.
-
-    \vspace*{0.5em}
-    \begin{columns}[T]
-        \begin{column}{0.47\textwidth}
-            \includegraphics[width=\textwidth, trim={20pt 280pt 3pt 38pt}, clip]{../../figures/rank_rsvddpd/results_reco_loadings.pdf}
-
-            \vspace*{0.3em}
-            \footnotesize Separates critically-acclaimed classics (\emph{Godfather}, \emph{Pulp Fiction}, \emph{Casablanca}) from forgettable mid-90s blockbusters (\emph{Volcano}, \emph{Dante's Peak}).
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.32\textwidth}
+            \begin{tcolorbox}[colback=deepblue!4!white,colframe=deepblue!75!black,boxrule=0.6pt,arc=3pt,left=5pt,right=5pt,top=4pt,bottom=4pt]
+                {\small\textbf{\textcolor{deepblue}{Static Benchmarks}}}\\
+                {\scriptsize\emph{\textcolor{mutedgray}{e.g., MMLU, GSM8K}}}\\[0.4em]
+                {\footnotesize Evaluates factual knowledge via multiple-choice questions.}\\[0.5em]
+                {\footnotesize\textcolor{warmred}{\textbf{The Flaw:} Prone to severe data contamination; models memorize test sets during pre-training.}}
+            \end{tcolorbox}
         \end{column}
-        \hfill
-        \begin{column}{0.47\textwidth}
-            \includegraphics[width=\textwidth, trim={3pt 19pt 3pt 298pt}, clip]{../../figures/rank_rsvddpd/results_reco_loadings.pdf}
-
-            \vspace*{0.3em}
-            \footnotesize Separates arthouse/auteur films (\emph{Fargo}, \emph{2001: A Space Odyssey}, \emph{Citizen Kane}) from mainstream crowd-pleasers (\emph{Independence Day}, \emph{Forrest Gump}).
+        \pause
+        \begin{column}{0.32\textwidth}
+            \begin{tcolorbox}[colback=deepblue!4!white,colframe=deepblue!75!black,boxrule=0.6pt,arc=3pt,left=5pt,right=5pt,top=4pt,bottom=4pt]
+                {\small\textbf{\textcolor{deepblue}{N-Gram Metrics}}}\\
+                {\scriptsize\emph{\textcolor{mutedgray}{e.g., BLEU, ROUGE}}}\\[0.4em]
+                {\footnotesize Measures exact word overlap against a reference string.}\\[0.5em]
+                {\footnotesize\textcolor{warmred}{\textbf{The Flaw:} Fails on open-ended, creative, or reasoning tasks with no single ``correct'' wording.}}
+            \end{tcolorbox}
+        \end{column}
+        \pause
+        \begin{column}{0.32\textwidth}
+            \begin{tcolorbox}[colback=deepblue!4!white,colframe=deepblue!75!black,boxrule=0.6pt,arc=3pt,left=5pt,right=5pt,top=4pt,bottom=4pt]
+                {\small\textbf{\textcolor{deepblue}{LLM-as-a-Judge}}}\\
+                {\scriptsize\emph{\textcolor{mutedgray}{e.g., GPT-4 grading others}}}\\[0.4em]
+                {\footnotesize Uses a strong model to grade outputs of weaker models.}\\[0.5em]
+                {\footnotesize\textcolor{warmred}{\textbf{The Flaw:} Exhibits severe self-preference bias and positional bias (favoring the first answer).}}
+            \end{tcolorbox}
         \end{column}
     \end{columns}
-
-    \vspace*{0.5em}
-    % \pause
-    % \alert{$\checkmark$} The robust low-rank structure recovers the ``taste dimensions'' typically found in the recommender-systems literature.
 \end{frame}
 
-\begin{frame}{Summary}
+
+\begin{frame}{Crowdsourced Pairwise Evaluation: LMArena}
+    \begin{itemize}
+        \item \href{https://arena.ai/}{\textbf{LMArena}} crowdsources human preference data in \emph{Model vs.\ Model} duels.
+    \end{itemize}
+    \vspace{0.3em}
+    \begin{columns}[c,onlytextwidth]
+        \begin{column}{0.66\textwidth}
+            \centering
+            \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{lmarena-plot.png}
+        \end{column}
+        \pause
+        \begin{column}{0.32\textwidth}
+            \small
+            \begin{itemize}
+                \setlength{\itemsep}{0.6em}
+                \item Underlying strategy of model selection is largely \textbf{random}.
+                \item Uniform sampling across pairs is \textbf{suboptimal}.
+                \item Recruiting \textcolor{warmred}{\textbf{humans}} to judge outputs is costly!
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+
+\begin{frame}{Best-Arm Identification under Active Learning}
     \small
     \begin{itemize}
-        \item Rank estimation for noisy matrices has two standard tools -- information criteria and cross-validation -- and \alert{neither is a good fit under contamination}: classical criteria break even with a robust SVD plugged in, and robustified cross-validation is computationally prohibitive.
+        \setlength{\itemsep}{0.35em}
+        \item Consider $K$ candidate models (arms) and an evaluation budget of $T$ rounds.
         \pause
-        \item \textbf{DICMR}: a closed-form penalized criterion built on the density power divergence, inheriting robustness directly from the \texttt{rSVDdpd} estimator.
+        \item At round $t = 1, 2, \dots, T$, a prompt / context $X_t$ arrives.
         \pause
-        \item Non-asymptotic bounds pin down exactly when DICMR avoids both over- and underestimation, and it is first-order B-robust by construction.
-        % \pause
-        % \item Across different real datasets -- cross-country bond yields, and MovieLens ratings -- DICMR recovers compact, interpretable, and more accurate low-rank structure than classical or resampling alternatives, at a fraction of the computational cost.
+        \item Based on past observations, the experimenter selects two arms $a_t, b_t \in [K]$ and runs Model $a_t$ and Model $b_t$ on $X_t$.
+        \pause
+        \item A judge (human or LLM) provides pairwise preference feedback:
+        \[
+            Y_t = \begin{cases}
+                1 & \text{if Model } a_t \text{ is preferred over Model } b_t,\\
+                0 & \text{if Model } a_t \text{ is worse than Model } b_t.
+            \end{cases}
+        \]
+        \pause
+        \item \textbf{Goals:}
+        \begin{enumerate}
+            \item \textcolor{deepblue}{\textbf{Prompt Routing:}} Given $T$ rounds of data, recommend the best arm for any new context $x$.
+            \item \textcolor{deepblue}{\textbf{Adaptive Sampling:}} How should we adaptively sample competing pairs $(a_t, b_t)$?
+        \end{enumerate}
     \end{itemize}
 \end{frame}
 
 
-\begingroup
-\setbeamertemplate{navigation symbols}{}
-\begin{frame}[allowframebreaks,noframenumbering]{References}
-    \tiny
-    \begin{thebibliography}{99}
-    \bibitem[Hallin and Liška, 2007]{hallin2007determining} Hallin, Marc, and Roman Liška. "Determining the number of factors in the general dynamic factor model." Journal of the American Statistical Association 102, no. 478 (2007): 603-617.
-    \bibitem[Basu et al., 1998]{basu1998dpd} Basu, Ayanendranath, Ian R. Harris, Nils L. Hjort, and Michael C. Jones. "Robust and efficient estimation by minimising a density power divergence." Biometrika 85, no. 3 (1998): 549-559.
-    \bibitem[Linderman et al., 2022]{linderman2022ALRA} Linderman, George C., Jun Zhao, Manolis Roulis, Piotr Bielecki, Richard A. Flavell, Boaz Nadler, and Yuval Kluger. "Zero-preserving imputation of single-cell RNA-seq data." Nature communications 13, no. 1 (2022): 192.
-    \bibitem[Fiorini, 2016]{gene_expression_data} \href{https://doi.org/10.24432/C5R88H}{Fiorini, Samuele. "Gene Expression Cancer RNA-Seq." UCI Machine Learning Repository (2016).}
-    \bibitem[Kim et al., 2005]{llsImpute_method} \href{https://doi.org/10.1093/bioinformatics/bth499}{Kim, Hyunsoo, Gene H. Golub, and Haesun Park. "Missing value estimation for DNA microarray gene expression data: local least squares imputation." Bioinformatics 21.2 (2005): 187-198.}
-    \bibitem[Li and Li, 2018]{scImpute_method} \href{https://doi.org/10.1038/s41467-018-03405-7}{Li, Wei Vivian, and Jingyi Jessica Li. "An accurate and robust imputation method scImpute for single-cell RNA-seq data." Nature communications 9.1 (2018): 997.}
-    \bibitem[van Dijk et al., 2018]{MAGIC_method} \href{https://doi.org/10.1016/j.cell.2018.05.061}{van Dijk, David, et al. "Recovering gene interactions from single-cell data using data diffusion." Cell 174.3 (2018): 716-729.}
-    \bibitem[Huang et al., 2018]{SAVER_method} \href{https://doi.org/10.1038/s41592-018-0033-z}{Huang, Mo, et al. "SAVER: gene expression recovery for single-cell RNA sequencing." Nature methods 15.7 (2018): 539-542.}
-    \bibitem[Troyanskaya et al., 2001]{knnImpute_method} \href{https://doi.org/10.1093/bioinformatics/17.6.520}{Troyanskaya, Olga, et al. "Missing value estimation methods for DNA microarrays." Bioinformatics 17.6 (2001): 520-525.}
-    \bibitem[Roy et al., 2024]{roy2024rsvddpd} Roy, Subhrajyoty, Abhik Ghosh, and Ayanendranath Basu. "Robust singular value decomposition with application to video surveillance background modelling." Statistics and Computing 34.5 (2024): 178.
-    \bibitem[Akaike, 1973]{akaike1973information} Akaike, Hirotogu. "Information theory and an extension of the maximum likelihood principle." Selected Papers of Hirotugu Akaike. Springer, New York, NY, 1973. 199-213.
-    \bibitem[Schwarz, 1978]{schwarz1978estimating} \href{https://doi.org/10.1214/aos/1176344136}{Schwarz, Gideon. "Estimating the dimension of a model." The Annals of Statistics 6.2 (1978): 461-464.}
-    \bibitem[Bai and Ng, 2002]{bai2002determining} \href{https://doi.org/10.1111/1468-0262.00273}{Bai, Jushan, and Serena Ng. "Determining the number of factors in approximate factor models." Econometrica 70.1 (2002): 191-221.}
-    \bibitem[Shabalin and Nobel, 2013]{shabalin2013reconstruction} \href{https://doi.org/10.1016/j.jmva.2013.03.005}{Shabalin, Andrey A., and Andrew B. Nobel. "Reconstruction of a low-rank matrix in the presence of Gaussian noise." Journal of Multivariate Analysis 118 (2013): 67-76.}
-    \bibitem[Gavish and Donoho, 2014]{gavish2014optimal} Gavish, Matan, and David L. Donoho. "The optimal hard threshold for singular values is $4/\sqrt{3}$." IEEE Transactions on Information Theory 60.8 (2014): 5040-5053.
-    \bibitem[Choi et al., 2017]{choi2017selecting} Choi, Yunjin, Jonathan Taylor, and Robert Tibshirani. "Selecting the number of principal components: Estimation of the true rank of a noisy matrix." The Annals of Statistics 45.6 (2017): 2590-2617.
-    \bibitem[Xu et al., 2021]{xu2021adaptive} Xu, Zhengqin, Rui He, Shoulie Xie, and Shiqian Wu. "Adaptive rank estimate in robust principal component analysis." Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition. 2021. 6577-6586.
-    \bibitem[Wold, 1978]{wold1978crossvalidation} \href{https://doi.org/10.1080/00401706.1978.10489693}{Wold, Svante. "Cross-validatory estimation of the number of components in factor and principal components models." Technometrics 20.4 (1978): 397-405.}
-    \bibitem[Eastment and Krzanowski, 1982]{eastment1982crossvalidation} \href{https://doi.org/10.2307/1267581}{Eastment, H. T., and W. J. Krzanowski. "Cross-validatory choice of the number of components from a principal component analysis." Technometrics 24.1 (1982): 73-77.}
-    \bibitem[Gabriel, 2002]{gabriel2002lebiplot} Gabriel, K. Ruben. "Le biplot -- outil d'exploration de données multidimensionnelles." Journal de la Société française de statistique 143.3-4 (2002): 5-55.
-    \bibitem[Owen and Perry, 2009]{owen2009bi} \href{https://doi.org/10.1214/08-AOAS227}{Owen, Art B., and Patrick O. Perry. "Bi-cross-validation of the SVD and the nonnegative matrix factorization." The Annals of Applied Statistics 3.2 (2009): 564-594.}
-    \bibitem[Arciniegas-Alarcón et al., 2022]{alarcon2022cv} \href{https://doi.org/10.3390/asi5040069}{Arciniegas-Alarcón, Sergio, Marisol García-Peña, and Wojtek J. Krzanowski. "Cross-validation for lower rank matrices containing outliers." Applied System Innovation 5.4 (2022): 69.}
-    \bibitem[Thorndike, 1953]{thorndike1953elbow} \href{https://doi.org/10.1007/BF02289263}{Thorndike, Robert L. "Who belongs in the family?" Psychometrika 18.4 (1953): 267-276.}
-    \bibitem[Hoff, 2007]{hoff2007model} Hoff, Peter D. "Model averaging and dimension selection for the singular value decomposition." Journal of the American Statistical Association 102.478 (2007): 674-685.
-    \bibitem[Mazumder et al., 2010]{mazumder2010spectral} Mazumder, Rahul, Trevor Hastie, and Robert Tibshirani. "Spectral regularization algorithms for learning large incomplete matrices." The Journal of Machine Learning Research 11 (2010): 2287-2322.
-    \end{thebibliography}
+\begin{frame}{Universality of the Problem}
+    \small
+    The budgeted preference-learning bottleneck appears across many high-stakes domains:
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.32\textwidth}
+            \begin{tcolorbox}[colback=teal!4!white,colframe=teal!80!black,boxrule=0.6pt,arc=3pt,left=5pt,right=5pt,top=5pt,bottom=5pt]
+                \centering {\Large\textcolor{teal}{\faHospital}}\\[0.2em]
+                {\small\textbf{Precision Medicine}}\\[0.4em]
+                \raggedright\footnotesize
+                \textbf{Context:} Patient genetics\\
+                \textbf{Duel:} Drug A vs.\ Drug B\\
+                \textbf{Feedback:} Symptom relief\\
+                \textbf{Budget:} Trial cost \& safety
+            \end{tcolorbox}
+        \end{column}
+        % \pause
+        \begin{column}{0.32\textwidth}
+            \begin{tcolorbox}[colback=deepblue!4!white,colframe=deepblue!80!black,boxrule=0.6pt,arc=3pt,left=5pt,right=5pt,top=5pt,bottom=5pt]
+                \centering {\Large\textcolor{deepblue}{\faShoppingCart}}\\[0.2em]
+                {\small\textbf{Recommender Systems}}\\[0.4em]
+                \raggedright\footnotesize
+                \textbf{Context:} User history\\
+                \textbf{Duel:} Layout A vs.\ Layout B\\
+                \textbf{Feedback:} Click preference\\
+                \textbf{Budget:} Lost UI revenue
+            \end{tcolorbox}
+        \end{column}
+        % \pause
+        \begin{column}{0.32\textwidth}
+            \begin{tcolorbox}[colback=warmred!4!white,colframe=warmred!80!black,boxrule=0.6pt,arc=3pt,left=5pt,right=5pt,top=5pt,bottom=5pt]
+                \centering {\Large\textcolor{warmred}{\faLandmark}}\\[0.2em]
+                {\small\textbf{Public Policy}}\\[0.4em]
+                \raggedright\footnotesize
+                \textbf{Context:} Demographics\\
+                \textbf{Duel:} Policy A vs.\ Policy B\\
+                \textbf{Feedback:} Citizen polling\\
+                \textbf{Budget:} Survey funding
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+    % \pause
+    \vspace{0.5em}
+    \begin{center}
+        \textbf{The shared goal:} Learn the optimal context-dependent decision policy with minimal data.
+    \end{center}
 \end{frame}
-\endgroup
 
 
-% =======
-% Thanks
+% ==========================
+\thanksframe{The Gap and Statistical Pillars}
+% ==========================
 
-% \thanksframe{Thank You!}
+\begin{frame}{Difficulty of Active Learning}
+
+    \textbf{Active Learning} performs simultaneous sequential sampling and statistical inference.
+    \vspace{0.1em}
+    \begin{center}
+        \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{active-learning-paradigm.jpg}
+    \end{center}
+\end{frame}
+
+
+\begin{frame}{Positioning in Prior Literature}
+    \footnotesize
+    \setlength{\tabcolsep}{4.5pt}
+    \renewcommand{\arraystretch}{1.45}
+    \begin{center}
+        \begin{tabular}{>{\raggedright\arraybackslash}p{0.25\textwidth} c c c c}
+            \toprule
+            \textbf{Literature Category} &
+            \shortstack{\textbf{Covariates}\\{\scriptsize(Context)}} &
+            \shortstack{\textbf{Preference Data}\\{\scriptsize(Pairwise)}} &
+            \shortstack{\textbf{Active / Budgeted}\\{\scriptsize Sampling}} &
+            \shortstack{\textbf{Robust to}\\{\scriptsize Misspecification}} \\
+            \midrule
+            \textbf{Contextual Ranking}\newline {\scriptsize\emph{\textcolor{mutedgray}{Fan '24, Li '25}}} &
+            \textcolor{teal}{\faCheck} & \textcolor{teal}{\faCheck} & \textcolor{warmred}{\faTimes} & \textcolor{warmred}{\faTimes} \\
+            \textbf{Active Dueling Bandits}\newline {\scriptsize\emph{\textcolor{mutedgray}{Saha '21, Liu '24}}} &
+            \textcolor{warmred}{\faTimes} & \textcolor{teal}{\faCheck} & \textcolor{teal}{\faCheck} & \textcolor{warmred}{\faTimes} \\
+            \textbf{General Active Learning}\newline {\scriptsize\emph{\textcolor{mutedgray}{Zrnic '24, Dong '26}}} &
+            \textcolor{teal}{\faCheck} & \textcolor{warmred}{\faTimes} & \textcolor{teal}{\faCheck} & \textcolor{warmred}{\faTimes} \\
+            \midrule
+            \textcolor{deepblue}{\textbf{Ours}} &
+            \textcolor{teal}{\large\faCheck} & \textcolor{teal}{\large\faCheck} & \textcolor{teal}{\large\faCheck} & \textcolor{teal}{\large\faCheck} \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+\end{frame}
+
+
+\begin{frame}{Mathematical Framework}
+    \small
+    \begin{itemize}
+        \setlength{\itemsep}{0.5em}
+        \item Context $X \sim P$ on $\mathcal{X}$; candidate arms $a \in [K] := \{1, \dots, K\}$.
+        \item Every arm $a \in [K]$ has a latent contextual utility score $\theta^a(x)$.
+        \item Working preference model: $Y_t \sim \mathrm{Ber}\!\left(\sigma\big(\theta^{a_t}(X_t) - \theta^{b_t}(X_t)\big)\right)$, where $\sigma(u) = (1 + e^{-u})^{-1}$.
+        \pause
+        \item \textbf{Policy Value Function:} For a routing policy $\pi(\cdot \mid x)$ in policy class $\Pi$,
+        \[
+            Q(\pi, P) = \E_P\!\left[\sum_{a \in [K]} \bm{1}_{\{ \pi(X) = a \}} \,\theta^a(X)\right],
+            \qquad
+            Q^*(P) = \max_{\pi \in \Pi} Q(\pi, P).
+        \]
+        \pause
+        \item \textbf{Policy Regret:}
+        \[
+            R(\pi, P) = Q^*(P) - Q(\pi, P) \ge 0.
+        \]
+    \end{itemize}
+\end{frame}
+
+
+\begin{frame}{The Bradley--Terry--Luce (BTL) Model}
+    \small
+    \begin{itemize}
+        \item \textcolor{deepblue}{\textbf{Bradley and Terry (1952)}} introduced a canonical probability model for pairwise comparisons:
+        \[
+            \prob(\text{Arm } a \succ \text{Arm } b \mid X = x)
+            = \frac{1}{1 + \exp\!\big(-(\theta^a(x) - \theta^b(x))\big)}, \qquad a, b \in [K].
+        \]
+        \item Forms the statistical backbone of the \textbf{Elo Rating System}.
+    \end{itemize}
+    \pause
+    \vspace{0.3em}
+    \begin{alertblock}{Non-Identifiability}
+        Shifting $\theta^a(x) \mapsto \theta^a(x) + c(x)$ for any scalar function $c(x) \in \mathbb{R}$ leaves all pairwise win probabilities unchanged.
+    \end{alertblock}
+    \pause
+    \vspace{0.3em}
+    \textcolor{teal}{\textbf{Standard Constraint:}} Fix $\theta^1(x) = 0$ for all $x \in \mathcal{X}$ (baseline reference arm).
+\end{frame}
+
+
+% ==========================
+\thanksframe{Three Statistical Pillars}
+% ==========================
+
+\begin{frame}{Pillar 1: Transitivity vs.\ The LLM Reality}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.40\textwidth}
+            \begin{block}{The BTL Assumption (Transitivity)}
+                \small
+                The BTL model enforces \textbf{Strong Transitivity}:\\[0.5em]
+                If Model $A$ beats $B$, and Model $B$ beats $C$, the model \emph{guarantees} $A$ beats $C$ probabilistically.
+            \end{block}
+        \end{column}
+        \pause
+        \begin{column}{0.56\textwidth}
+            \begin{tcolorbox}[colback=warmred!7!white,colframe=warmred!80!black,boxrule=0.7pt,arc=3pt,title={\small\textbf{The LLM Reality (Model Misspecification)}}]
+                \small
+                Human preferences over multi-faceted generative outputs frequently exhibit the \textbf{Condorcet Paradox} (intransitivity):
+                \vspace{0.4em}
+                \begin{center}
+                    \textbf{$A \succ B$} {\footnotesize (e.g., $A$ writes better code than $B$)}\\[0.3em]
+                    \textbf{$B \succ C$} {\footnotesize (e.g., $B$ formats tables better than $C$)}\\[0.3em]
+                    \textbf{$C \succ A$} {\footnotesize (e.g., $C$ has better tone than $A$)}
+                \end{center}
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+
+\begin{frame}{Pillar 1: Robustness via Divergence Projection}
+    \small
+    In practice, \textcolor{warmred}{\textbf{model misspecification}} is unavoidable: true win rates $m^{ab}(x) = \prob(a \succ b \mid X = x)$ need not satisfy BTL.
+    \pause
+    \begin{block}{Weighted Projection Estimating Equation}
+        Define target scores $\theta^a(x)$ (with $\theta^1(x) = 0$) as the solution to:
+        \[
+            \sum_{b \in [K] \setminus \{a\}} \rho^{ab}(x)\,\Big(\sigma\big(\theta^a(x) - \theta^b(x)\big) - \hat{m}_t^{ab}(x)\Big) = 0,
+            \qquad \forall\, a \in [K] \setminus \{1\},
+        \]
+        where $\rho^{ab}(x)$ are pair weights and $\hat{m}_t^{ab}(x)$ estimates $\prob(a \succ b \mid X = x)$ using rounds $1, \dots, t-1$.
+    \end{block}
+    \pause
+    \textbf{Statistical Interpretation:}
+    \begin{itemize}
+        \item Projects flexible nonparametric win-rate estimates $\hat{m}_t^{ab}(x)$ onto the closest BTL score vector.
+        \item Weights $\rho^{ab}(x)$ control the influence of pair $(a, b)$; downweighting discordant pairs yields robustness.
+    \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Pillar 1: General $Z$-Estimation \& KL Projection}
+    \small
+    \begin{itemize}
+        \item \textbf{Choice 1 (Robust $Z$-Estimation):} For a bounded score function $\textcolor{deepblue}{\psi}$,
+        \[
+            \sum_{b \in [K] \setminus \{a\}} \rho^{ab}(x)\,\textcolor{deepblue}{\psi}\!\Big(\sigma\big(\theta^a(x) - \theta^b(x)\big) - \hat{m}_t^{ab}(x)\Big) = 0,
+            \qquad \forall\, a \in [K] \setminus \{1\}.
+        \]
+        \pause
+        \vspace{0.4em}
+        \item \textbf{Choice 2 (KL-Divergence Projection):} Letting $z^{ab} = \sigma\big(\theta^a(x) - \theta^b(x)\big)$,
+        \[
+            \min_{\theta(x)} \underbrace{\sum_{a < b} \Big[ -\hat{m}^{ab}(x)\log(z^{ab}) - \big(1 - \hat{m}^{ab}(x)\big)\log(1 - z^{ab}) \Big]}_{\text{Minimizes } \textcolor{deepblue}{d_{\mathrm{KL}}(\hat{m}^{ab}(x)\,\|\,z^{ab})} \text{ up to } \theta\text{-free entropy}}.
+        \]
+    \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Pillar 2: Optimal Sampling Intuition}
+    \begin{center}
+        \includegraphics[width=0.94\textwidth,height=0.78\textheight,keepaspectratio]{optimal-sampling-intuition.pdf}
+    \end{center}
+\end{frame}
+
+
+\begin{frame}{Pillar 2: Optimal Adaptive Sampling Rule}
+    \small
+    \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Inspired by \textcolor{deepblue}{\textbf{sample survey theory}} --- specifically \textcolor{deepblue}{\textbf{Neyman's optimal allocation}}.
+        \item In stratified sampling, optimal sample sizes across strata satisfy $n_h \propto N_h \sqrt{\mathrm{Var}_h}$.
+        \pause
+        \item Here, pairwise feedback $Y_t \in \{0, 1\}$ is binary with conditional variance:
+        \[
+            \mathrm{Var}(Y_t \mid X_t = x, a_t = a, b_t = b) = m^{ab}(x)\big(1 - m^{ab}(x)\big).
+        \]
+        \item \textbf{Adaptive Pair-Sampling Rule:} Sample competing models $(a_t, b_t)$ according to
+        \[
+            \prob(a_t = a, b_t = b \mid X_t = x) = \hat{w}_t^{ab}(x) \propto \hat{m}_t^{ab}(x)\big(1 - \hat{m}_t^{ab}(x)\big),
+            \qquad a \neq b.
+        \]
+        \pause
+        \item \textcolor{deepblue}{\textbf{Why variance instead of SD?}} Sampling proportional to $\hat{m}_t^{ab}(1 - \hat{m}_t^{ab})$ directly maximizes \textbf{Fisher information / information gain} on competitive pairs.
+    \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Pillar 3: The Sequential Update Bottleneck}
+    \begin{columns}[c,onlytextwidth]
+        \begin{column}{0.54\textwidth}
+            \centering
+            \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{human-judge-loop.png}
+        \end{column}
+        \begin{column}{0.44\textwidth}
+            \small
+            \begin{itemize}
+                \setlength{\itemsep}{0.5em}
+                \item \textbf{The Policy} maintains pairwise win-rate estimates $\hat{m}_t^{ab}(x)$.
+                \item Adaptively queries $(a_t, b_t) \sim \hat{w}_t(X_t)$.
+                \item \textbf{Human Judge} evaluates outputs and returns binary winner $Y_t \in \{0, 1\}$.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \pause
+    \vspace{0.3em}
+    \begin{tcolorbox}[colback=orange!7!white,colframe=orange!80!black,boxrule=0.7pt,arc=3pt,left=6pt,right=6pt,top=3pt,bottom=3pt]
+        \centering\small
+        \textbf{\textcolor{warmred}{The Update Bottleneck:}} Adaptive sampling induces sequential dependence and bias --- how do we rapidly debias $\hat{\theta}_t(X_t)$ as new feedback $Y_t$ arrives?
+    \end{tcolorbox}
+\end{frame}
+
+
+\begin{frame}{Pillar 3: Sequential Bias Correction}
+    \small
+    \begin{itemize}
+        \item Write the BTL projection estimating equation at context $x$ as $U\big(\hat{\theta}_t(x), \hat{m}_t(x)\big) = 0$.
+        \item Perturbing $\hat{m} \mapsto \hat{m} + \Delta m$ shifts $\hat{\theta} \mapsto \hat{\theta} + \Delta \theta$; first-order total derivative yields:
+        \[
+            \nabla_{\theta} U \cdot (\Delta \theta) + \nabla_{m} U \cdot (\Delta m) = 0.
+        \]
+    \end{itemize}
+    \pause
+    Combining \textbf{Inverse Propensity Weighting (IPW)} with the \textbf{Influence Function} gives the debiased score vector:
+    \[
+        \hat{\Gamma}_t = \hat{\theta}_t(X_t)
+        - \underbrace{\big[\nabla_{\theta} U\big]^{-1}\big[\nabla_{m} U\big]}_{\textcolor{deepblue}{\text{Influence Function}}}
+        \,\mathrm{vec}\!\left(
+            \underbrace{\frac{\bb{1}_t^{ab}}{\hat{w}_t^{ab}(X_t)}}_{\textcolor{teal}{\text{IPW}}}
+            \big(Y_t - \hat{m}_t^{ab}(X_t)\big)
+        \right).
+    \]
+\end{frame}
+
+
+\begin{frame}{Putting Everything Together: Complete Algorithm}
+    \small
+    \begin{enumerate}
+        \setlength{\itemsep}{0.28em}
+        \item \textbf{Warm-up:} Run a small initial burn-in phase using uniform pair sampling.
+        \item \textbf{Pairwise Nuisance Fit:} Estimate $\hat{m}_t^{ab}(x)$ (e.g., logistic regression, neural networks).
+        \item \textbf{Projection Step:} Solve the BTL estimating equation $U(\hat{\theta}_t(x), \hat{m}_t(x)) = 0$ to obtain $\hat{\theta}_t^a(x)$.
+        \item \textbf{Context Arrival:} Observe new prompt context $X_t \sim P$.
+        \item \textbf{Optimal Adaptive Query:} Sample $(a_t, b_t)$ with $\hat{w}_t^{ab}(X_t) \propto \hat{m}_t^{ab}(X_t)\big(1 - \hat{m}_t^{ab}(X_t)\big)$.
+        \item \textbf{Preference Feedback:} Observe binary judge outcome $Y_t \in \{0, 1\}$.
+        \item \textbf{Sequential Debiasing:} Compute $\hat{\Gamma}_t$ via IPW + influence-function correction.
+        \item \textbf{Empirical Policy Value:} Form $\displaystyle \hat{Q}_T(\pi) = \sum_{t=1}^T \sum_{a \in [K]} \bm{1}_{\{ \pi(X_t) = a \}} \,(\hat{\Gamma}_t)_a$.
+        \item \textbf{Prompt Routing Policy:} Recommend $\displaystyle \hat{\pi}_T \in \argmax_{\pi \in \Pi} \hat{Q}_T(\pi)$.
+    \end{enumerate}
+\end{frame}
+
+
+% ==========================
+\thanksframe{Theoretical Guarantees}
+% ==========================
+
+\begin{frame}{Regularity Assumptions}
+    \footnotesize
+    \setlength{\tabcolsep}{5pt}
+    \renewcommand{\arraystretch}{1.45}
+    \begin{center}
+        \begin{tabular}{>{\raggedright\arraybackslash}p{0.46\textwidth} >{\raggedright\arraybackslash}p{0.45\textwidth}}
+            \toprule
+            \textbf{Statistical Condition} & \textbf{Practical Role \& Justification} \\
+            \midrule
+            \textbf{1.\ SUTVA:} $\bb{1}_t^{ab} \indep Y_t^{ab} \mid X_t, \mathcal{H}_{t-1}$ &
+            Standard causal assumption; judge and sampling randomization act independently. \\
+            \textbf{2.\ Positivity:} $\hat{m}_t^{ab}(x), m^{ab}(x) \in [\delta, 1-\delta],\ \delta > 0$ &
+            Always enforceable via truncation; ensures positive-definiteness of Jacobian/Hessian. \\
+            \textbf{3.\ Consistency:} $\E\left[\sup_{x \in \mathcal{X}} |\hat{m}_t^{ab}(x) - m^{ab}(x)|\right] = o(t^{-1/4})$ &
+            Mild semiparametric $o(t^{-1/4})$ rate with $L_1$-convergence suffices (accommodates flexible ML / neural estimators). \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+\end{frame}
+
+
+\begin{frame}{Non-Asymptotic Regret Upper Bound}
+    \small
+    \textcolor{warmred}{\textbf{Question:}} What is the policy regret achieved by $\hat{\pi}_T$?
+    \pause
+    \begin{theorem}[Simplified Regret Upper Bound]
+        Let $\Sigma_A(x) = [\nabla_\theta U]^{-1}[\nabla_m U][\nabla_m U]\tr [\nabla_\theta U]^{-\top}$, and define
+        \[
+            V_\theta = \E_P\!\left[
+                \sum_{a \in [K]}\big(\theta^a(X) - \bar{\theta}^a(X)\big)^2
+                + \mathrm{tr}\big(\Sigma_A(X)\big)\sum_{a, b} m^{ab}(X)\big(1 - m^{ab}(X)\big)
+            \right].
+        \]
+        Then,
+        \[
+            \E\!\left(\sqrt{T}\,R(\hat{\pi}_T; P)\right) < C_1(\kappa(\Pi) + 8) \sqrt{V_{\theta^*}} + C_2 \left(\kappa(\Pi) + \sqrt{\frac{\pi}{2}} \right).
+        \]
+    \end{theorem}
+    \footnotesize
+    The constants $C_1, C_2, C_3$ depend on the number of arms $K$ and $\delta$.
+\end{frame}
+
+
+\begin{frame}{Matching Minimax Regret Lower Bound}
+    \small
+    \textcolor{warmred}{\textbf{Question:}} Is this regret rate and variance dependence minimax optimal?
+    \pause
+    \begin{block}{Definition (Natarajan dimension)}
+        Given a $K$-action policy class $\Pi \subseteq \{ \pi: \chi \to [K]\}$, it is said to shatter a set $\{ x_1, x_2, \dots, x_m\}$ if there exists
+        \begin{enumerate}
+            \item $u_i \neq v_i$ for all $i \in [m]$.
+            \item For every $w = (w_1, \dots, w_m) \in \{0, 1\}^m$, $\exists$ $\pi_w \in \Pi$ with $\pi(x_i) = u_i w_i + v_i (1 - w_i)$. 
+        \end{enumerate}
+        \pause
+        $d_N(\Pi)$ is the maximum size of a set that can be shattered by $\Pi$, measures complexity.
+    \end{block}
+    \pause
+    \begin{theorem}[Simplified Minimax Lower Bound]
+        For any null-consistent policy $\pi$,
+        \[
+            \inf_{\mathcal{A}} \sup_{\theta \in \Theta} \frac{R(\hat{\pi}_{\mathcal{A}, T}, P_\theta)}{\sqrt{V_\theta}} \ge c\,\frac{\sqrt{d_N(\Pi)}}{\sqrt{T}}.
+        \]
+    \end{theorem}
+\end{frame}
+
+
+% ==========================
+\thanksframe{Data Validation \& Prompt Routing}
+% ==========================
+
+\begin{frame}{Simulation Settings}
+    \small
+    \begin{itemize}
+        \setlength{\itemsep}{0.55em}
+        \item \textbf{Three regimes} with $K = 5$ competing arms, ranging from \textbf{correctly specified BTL} to \textbf{misspecified preferences}.
+        \item Mixed covariates: $X = (U, V)$ with $U \sim \mathcal{N}(0, 1)$ and $V \sim \mathrm{Ber}(0.5)$.
+        \item Total budget $T = 1000$ rounds, with the first $100$ rounds using uniform burn-in sampling.
+        \item Compare flexible estimators for $\hat{m}^{ab}(x)$ (\textbf{logistic regression}, \textbf{two-layer ANN}) against direct parametric BTL fits and uniform / dueling-bandit baselines (\texttt{DTS}, \texttt{MaxEnt}, \texttt{MaxIntP}).
+    \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Empirical Results: Correctly Specified BTL Model}
+    \begin{center}
+        \includegraphics[width=0.76\textwidth,height=0.78\textheight,keepaspectratio]{li_li_correct_discrete__kronecker_page-0001.jpg}
+    \end{center}
+\end{frame}
+
+
+\begin{frame}{Empirical Results: Misspecified Preference Model}
+    \begin{center}
+        \includegraphics[width=0.76\textwidth,height=0.78\textheight,keepaspectratio]{li_li_miss2_continuous__linear_page-0001.jpg}
+    \end{center}
+\end{frame}
+
+
+\begin{frame}{Real-World LLM Routing Benchmarks}
+    \small
+    We evaluate adaptive sampling and prompt routing on two large-scale LLM preference datasets:
+    \vspace{0.5em}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{\href{https://huggingface.co/datasets/lmsys/chatbot_arena_conversations}{Chatbot Arena}}
+                \begin{itemize}
+                    \item $\sim 33\text{K}$ prompts across diverse topics
+                    \item $K = 20$ competing language models
+                    \item Judged partly by humans and partly by GPT-4
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{block}{\href{https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k}{LMArena 140K}}
+                \begin{itemize}
+                    \item $\sim 140\text{K}$ real-world user prompts
+                    \item $K = 52$ frontier \& open-weight models
+                    \item Crowdsourced human preferences via web arena
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+
+\begin{frame}{Chatbot Arena Dataset ($K = 20$ Models)}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.29\textheight,keepaspectratio]{llm_mt_bench_theta_page-0001.jpg}
+    \vspace{0.2em}
+    \begin{columns}[c,onlytextwidth]
+        \begin{column}{0.68\textwidth}
+            \centering
+            \includegraphics[width=\linewidth,height=0.47\textheight,keepaspectratio]{llm_mt_bench_page-0001.jpg}
+        \end{column}
+        \begin{column}{0.30\textwidth}
+            \footnotesize
+            \textbf{Baseline Model:} \texttt{alpaca-13b}\\[0.5em]
+            \begin{itemize}
+                \item Contextual scores vary across prompt categories.
+                \item Adaptive sampling reaches $\sim 80\%$ routing accuracy vs.\ $\sim 60\%$ for uniform.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+
+\begin{frame}{LMArena 140K Dataset ($K = 52$ Models)}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.29\textheight,keepaspectratio]{llm_arena2_theta_page-0001.jpg}
+    \vspace{0.2em}
+    \begin{columns}[c,onlytextwidth]
+        \begin{column}{0.68\textwidth}
+            \centering
+            \includegraphics[width=\linewidth,height=0.47\textheight,keepaspectratio]{llm_lmarena2_page-0001.jpg}
+        \end{column}
+        \begin{column}{0.30\textwidth}
+            \footnotesize
+            \textbf{Baseline Model:} \texttt{claude-opus-4}\\[0.5em]
+            \begin{itemize}
+                \item Different frontier models lead in Coding, Reasoning, vs.\ Math/STEM.
+                \item Adaptive sampling consistently outperforms uniform allocation.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+
+\begin{frame}{Key Empirical Insights}
+    \small
+    \begin{enumerate}
+        \setlength{\itemsep}{0.65em}
+        \item \textbf{Judge Bias in Hybrid Benchmarks:} Chatbot Arena includes GPT-4 as a judge and exhibits clear \textcolor{warmred}{\textbf{self-selection / self-preference bias}}.
+        \item \textbf{Tighter Frontier Competition:} Recent models in LMArena 140K are far more closely matched, making uniform pair sampling wasteful.
+        \item \textbf{Scaling Budget with $K$:} Distinguishing $K = 52$ competitive models requires more evaluation rounds, amplifying the savings from variance-weighted active sampling.
+        \item \textbf{Necessity of Contextual Routing:} No single model dominates every task category; open-weight models trail on average but specialize across domains.
+    \end{enumerate}
+\end{frame}
+
+
+% ==========================
+\thanksframe{Concluding Remarks}
+% ==========================
+
+\begin{frame}{Summary \& Open Directions}
+    \small
+    \textbf{Takeaways}
+    \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item Modern LLM evaluation and prompt routing cannot rely on static benchmarks or uniform crowdsourcing --- it is an \textbf{Active Statistical Inference} problem.
+        \item Pairwise human preferences violate BTL transitivity; \textbf{divergence projection} defines robust contextual target scores under misspecification.
+        \item Combining \textbf{variance-proportional adaptive sampling} with \textbf{IPW + influence-function debiasing} yields a robust, rate-optimal routing policy matching the \textbf{minimax lower bound}.
+    \end{itemize}
+    \pause
+    \vspace{0.4em}
+    \textbf{Future Directions in Active Preference Learning}
+    \begin{itemize}
+        \item Incorporating realized finite-sample pair counts $N_t^{ab}$ directly into sequential allocation.
+        \item Sequential \textbf{arm elimination} to prune clearly dominated models early.
+    \end{itemize}
+\end{frame}
+
 
 \begingroup
 \setbeamertemplate{navigation symbols}{}
 \begin{frame}[noframenumbering]{Thank You / Questions?}
-    \begin{center}
-        \textbf{Subhrajyoty Roy} \\ 
-        \texttt{roy.s@wustl.edu} \\
-        \vspace{0.3em}
-        % \small in collaboration with Abhik Ghosh and Ayanendranath Basu
-    \end{center}
-
-    \vspace{1em}
-    \begin{center}
-        \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/qr_lowrank_reveal.pdf}
-
-        \vspace{0.3em}
-        \small Paper: \url{https://arxiv.org/abs/2510.19583}
-    \end{center}
+    \begin{columns}[c,onlytextwidth]
+        \begin{column}{0.56\textwidth}
+            \centering
+            {\Large\textbf{Thank You!}}\\[0.4em]
+            {\normalsize Happy to take any questions.}\\[1.0em]
+            \textbf{Subhrajyoty Roy}\\
+            \texttt{roy.s@wustl.edu}\\
+            {\small Washington University in St.\ Louis}
+        \end{column}
+        \begin{column}{0.40\textwidth}
+            \centering
+            \qrcode[height=1.5in,nolink]{https://arxiv.org/abs/2611.37600v1}
+        \end{column}
+    \end{columns}
 \end{frame}
 \endgroup
-
 
 \end{document}
