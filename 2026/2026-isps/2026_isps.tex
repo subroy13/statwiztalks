@@ -59,7 +59,7 @@
 
 \maketitle
 
-\thanksframe{Motivation}
+% \thanksframe{Motivation}
 
 
 \begin{frame}{Can a single outlier create a new principal component?}
@@ -99,7 +99,7 @@
             \end{tikzpicture}
         }
     \end{columns}
-    \pause
+    % \pause
     \vspace*{1em}{
         \centering
         \textbf{Latent structures can change wildly because of outliers!}
@@ -117,29 +117,29 @@
     \includegraphics[width=\linewidth]{figures/genomics_missing.png}
 \end{frame}
 
-\begin{frame}{Recommender Systems: MovieLens Data}
-    \small
-    \begin{columns}
-        \column{0.49\textwidth}{
-            {
-                \centering
-                \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/motivating_reco_sparsity.pdf}
-            }
-        }
-        \pause
-        \column{0.49\textwidth}{
-            \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/shilling-cnbc.png}
-            \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/shilling-paper.png}
-        }
-    \end{columns}
-    \textbf{Shilling attack:} Users create fake profiles and fake ratings.
+% \begin{frame}{Recommender Systems: MovieLens Data}
+%     \small
+%     \begin{columns}
+%         \column{0.49\textwidth}{
+%             {
+%                 \centering
+%                 \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/motivating_reco_sparsity.pdf}
+%             }
+%         }
+%         \pause
+%         \column{0.49\textwidth}{
+%             \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/shilling-cnbc.png}
+%             \includegraphics[width = \textwidth]{../../figures/rank_rsvddpd/shilling-paper.png}
+%         }
+%     \end{columns}
+%     \textbf{Shilling attack:} Users create fake profiles and fake ratings.
 
-    \pause
+%     \pause
 
-    The objective is then to \alert{robustly} estimate the latent factors (including the number of factors) and complete this matrix.
-\end{frame}
+%     The objective is then to \alert{robustly} estimate the latent factors (including the number of factors) and complete this matrix.
+% \end{frame}
 
-\thanksframe{Mathematical Formulation}
+% \thanksframe{Mathematical Formulation}
 
 
 \begin{frame}{Factor Models, but with outliers}
@@ -284,7 +284,7 @@
         \item True noise variance $\sigma^2 \asymp (np)^{-1/2}$. 
         \item Estimated noise variance $\hat{\sigma}^2$ lies between $[\sigma^2_{\min}, \sigma^2_{\max}]$ with $\sigma^2_{\min} \asymp (np)^{-1/2}$ and $\sigma^2_{\max} \asymp 1$. 
     \end{enumerate}
-    \pause
+    % \pause
 
     \vspace*{1em}
     Standard $f$ ensures (1) and (2) holds, e.g., Gaussian, $t$, logistic, etc.\\
@@ -371,7 +371,7 @@ Theorem 2: the exponential bound balances $np\gamma_{n,p}^2$ against a complexit
 \end{frame}
 
 
-\thanksframe{Experimental Results}
+% \thanksframe{Experimental Results}
 
 
 \begin{frame}{Does it recover the true rank?}
@@ -477,45 +477,45 @@ MAGIC & 0.0881\\
 \end{frame}
 
 
-% \begingroup
-% \setbeamertemplate{navigation symbols}{}
-% \begin{frame}[allowframebreaks,noframenumbering]{References}
-%     \tiny
-%     \begin{thebibliography}{99}
-%     \bibitem[Hallin and Liška, 2007]{hallin2007determining} Hallin, Marc, and Roman Liška. "Determining the number of factors in the general dynamic factor model." Journal of the American Statistical Association 102, no. 478 (2007): 603-617.
-%     \bibitem[Basu et al., 1998]{basu1998dpd} Basu, Ayanendranath, Ian R. Harris, Nils L. Hjort, and Michael C. Jones. "Robust and efficient estimation by minimising a density power divergence." Biometrika 85, no. 3 (1998): 549-559.
-%     \bibitem[Linderman et al., 2022]{linderman2022ALRA} Linderman, George C., Jun Zhao, Manolis Roulis, Piotr Bielecki, Richard A. Flavell, Boaz Nadler, and Yuval Kluger. "Zero-preserving imputation of single-cell RNA-seq data." Nature communications 13, no. 1 (2022): 192.
-%     \bibitem[Fiorini, 2016]{gene_expression_data} \href{https://doi.org/10.24432/C5R88H}{Fiorini, Samuele. "Gene Expression Cancer RNA-Seq." UCI Machine Learning Repository (2016).}
-%     \bibitem[Kim et al., 2005]{llsImpute_method} \href{https://doi.org/10.1093/bioinformatics/bth499}{Kim, Hyunsoo, Gene H. Golub, and Haesun Park. "Missing value estimation for DNA microarray gene expression data: local least squares imputation." Bioinformatics 21.2 (2005): 187-198.}
-%     \bibitem[Li and Li, 2018]{scImpute_method} \href{https://doi.org/10.1038/s41467-018-03405-7}{Li, Wei Vivian, and Jingyi Jessica Li. "An accurate and robust imputation method scImpute for single-cell RNA-seq data." Nature communications 9.1 (2018): 997.}
-%     \bibitem[van Dijk et al., 2018]{MAGIC_method} \href{https://doi.org/10.1016/j.cell.2018.05.061}{van Dijk, David, et al. "Recovering gene interactions from single-cell data using data diffusion." Cell 174.3 (2018): 716-729.}
-%     \bibitem[Huang et al., 2018]{SAVER_method} \href{https://doi.org/10.1038/s41592-018-0033-z}{Huang, Mo, et al. "SAVER: gene expression recovery for single-cell RNA sequencing." Nature methods 15.7 (2018): 539-542.}
-%     \bibitem[Troyanskaya et al., 2001]{knnImpute_method} \href{https://doi.org/10.1093/bioinformatics/17.6.520}{Troyanskaya, Olga, et al. "Missing value estimation methods for DNA microarrays." Bioinformatics 17.6 (2001): 520-525.}
-%     \bibitem[Roy et al., 2024]{roy2024rsvddpd} Roy, Subhrajyoty, Abhik Ghosh, and Ayanendranath Basu. "Robust singular value decomposition with application to video surveillance background modelling." Statistics and Computing 34.5 (2024): 178.
-%     \bibitem[Akaike, 1973]{akaike1973information} Akaike, Hirotogu. "Information theory and an extension of the maximum likelihood principle." Selected Papers of Hirotugu Akaike. Springer, New York, NY, 1973. 199-213.
-%     \bibitem[Schwarz, 1978]{schwarz1978estimating} \href{https://doi.org/10.1214/aos/1176344136}{Schwarz, Gideon. "Estimating the dimension of a model." The Annals of Statistics 6.2 (1978): 461-464.}
-%     \bibitem[Bai and Ng, 2002]{bai2002determining} \href{https://doi.org/10.1111/1468-0262.00273}{Bai, Jushan, and Serena Ng. "Determining the number of factors in approximate factor models." Econometrica 70.1 (2002): 191-221.}
-%     \bibitem[Shabalin and Nobel, 2013]{shabalin2013reconstruction} \href{https://doi.org/10.1016/j.jmva.2013.03.005}{Shabalin, Andrey A., and Andrew B. Nobel. "Reconstruction of a low-rank matrix in the presence of Gaussian noise." Journal of Multivariate Analysis 118 (2013): 67-76.}
-%     \bibitem[Gavish and Donoho, 2014]{gavish2014optimal} Gavish, Matan, and David L. Donoho. "The optimal hard threshold for singular values is $4/\sqrt{3}$." IEEE Transactions on Information Theory 60.8 (2014): 5040-5053.
-%     \bibitem[Choi et al., 2017]{choi2017selecting} Choi, Yunjin, Jonathan Taylor, and Robert Tibshirani. "Selecting the number of principal components: Estimation of the true rank of a noisy matrix." The Annals of Statistics 45.6 (2017): 2590-2617.
-%     \bibitem[Xu et al., 2021]{xu2021adaptive} Xu, Zhengqin, Rui He, Shoulie Xie, and Shiqian Wu. "Adaptive rank estimate in robust principal component analysis." Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition. 2021. 6577-6586.
-%     \bibitem[Wold, 1978]{wold1978crossvalidation} \href{https://doi.org/10.1080/00401706.1978.10489693}{Wold, Svante. "Cross-validatory estimation of the number of components in factor and principal components models." Technometrics 20.4 (1978): 397-405.}
-%     \bibitem[Eastment and Krzanowski, 1982]{eastment1982crossvalidation} \href{https://doi.org/10.2307/1267581}{Eastment, H. T., and W. J. Krzanowski. "Cross-validatory choice of the number of components from a principal component analysis." Technometrics 24.1 (1982): 73-77.}
-%     \bibitem[Gabriel, 2002]{gabriel2002lebiplot} Gabriel, K. Ruben. "Le biplot -- outil d'exploration de données multidimensionnelles." Journal de la Société française de statistique 143.3-4 (2002): 5-55.
-%     \bibitem[Owen and Perry, 2009]{owen2009bi} \href{https://doi.org/10.1214/08-AOAS227}{Owen, Art B., and Patrick O. Perry. "Bi-cross-validation of the SVD and the nonnegative matrix factorization." The Annals of Applied Statistics 3.2 (2009): 564-594.}
-%     \bibitem[Arciniegas-Alarcón et al., 2022]{alarcon2022cv} \href{https://doi.org/10.3390/asi5040069}{Arciniegas-Alarcón, Sergio, Marisol García-Peña, and Wojtek J. Krzanowski. "Cross-validation for lower rank matrices containing outliers." Applied System Innovation 5.4 (2022): 69.}
-%     \bibitem[Thorndike, 1953]{thorndike1953elbow} \href{https://doi.org/10.1007/BF02289263}{Thorndike, Robert L. "Who belongs in the family?" Psychometrika 18.4 (1953): 267-276.}
-%     \bibitem[Hoff, 2007]{hoff2007model} Hoff, Peter D. "Model averaging and dimension selection for the singular value decomposition." Journal of the American Statistical Association 102.478 (2007): 674-685.
-%     \bibitem[Mazumder et al., 2010]{mazumder2010spectral} Mazumder, Rahul, Trevor Hastie, and Robert Tibshirani. "Spectral regularization algorithms for learning large incomplete matrices." The Journal of Machine Learning Research 11 (2010): 2287-2322.
-%     \end{thebibliography}
-% \end{frame}
-% \endgroup
+\begingroup
+\setbeamertemplate{navigation symbols}{}
+\begin{frame}[allowframebreaks,noframenumbering]{References}
+    \tiny
+    \begin{thebibliography}{99}
+    \bibitem[Hallin and Liška, 2007]{hallin2007determining} Hallin, Marc, and Roman Liška. "Determining the number of factors in the general dynamic factor model." Journal of the American Statistical Association 102, no. 478 (2007): 603-617.
+    \bibitem[Basu et al., 1998]{basu1998dpd} Basu, Ayanendranath, Ian R. Harris, Nils L. Hjort, and Michael C. Jones. "Robust and efficient estimation by minimising a density power divergence." Biometrika 85, no. 3 (1998): 549-559.
+    \bibitem[Linderman et al., 2022]{linderman2022ALRA} Linderman, George C., Jun Zhao, Manolis Roulis, Piotr Bielecki, Richard A. Flavell, Boaz Nadler, and Yuval Kluger. "Zero-preserving imputation of single-cell RNA-seq data." Nature communications 13, no. 1 (2022): 192.
+    \bibitem[Fiorini, 2016]{gene_expression_data} \href{https://doi.org/10.24432/C5R88H}{Fiorini, Samuele. "Gene Expression Cancer RNA-Seq." UCI Machine Learning Repository (2016).}
+    \bibitem[Kim et al., 2005]{llsImpute_method} \href{https://doi.org/10.1093/bioinformatics/bth499}{Kim, Hyunsoo, Gene H. Golub, and Haesun Park. "Missing value estimation for DNA microarray gene expression data: local least squares imputation." Bioinformatics 21.2 (2005): 187-198.}
+    \bibitem[Li and Li, 2018]{scImpute_method} \href{https://doi.org/10.1038/s41467-018-03405-7}{Li, Wei Vivian, and Jingyi Jessica Li. "An accurate and robust imputation method scImpute for single-cell RNA-seq data." Nature communications 9.1 (2018): 997.}
+    \bibitem[van Dijk et al., 2018]{MAGIC_method} \href{https://doi.org/10.1016/j.cell.2018.05.061}{van Dijk, David, et al. "Recovering gene interactions from single-cell data using data diffusion." Cell 174.3 (2018): 716-729.}
+    \bibitem[Huang et al., 2018]{SAVER_method} \href{https://doi.org/10.1038/s41592-018-0033-z}{Huang, Mo, et al. "SAVER: gene expression recovery for single-cell RNA sequencing." Nature methods 15.7 (2018): 539-542.}
+    \bibitem[Troyanskaya et al., 2001]{knnImpute_method} \href{https://doi.org/10.1093/bioinformatics/17.6.520}{Troyanskaya, Olga, et al. "Missing value estimation methods for DNA microarrays." Bioinformatics 17.6 (2001): 520-525.}
+    \bibitem[Roy et al., 2024]{roy2024rsvddpd} Roy, Subhrajyoty, Abhik Ghosh, and Ayanendranath Basu. "Robust singular value decomposition with application to video surveillance background modelling." Statistics and Computing 34.5 (2024): 178.
+    \bibitem[Akaike, 1973]{akaike1973information} Akaike, Hirotogu. "Information theory and an extension of the maximum likelihood principle." Selected Papers of Hirotugu Akaike. Springer, New York, NY, 1973. 199-213.
+    \bibitem[Schwarz, 1978]{schwarz1978estimating} \href{https://doi.org/10.1214/aos/1176344136}{Schwarz, Gideon. "Estimating the dimension of a model." The Annals of Statistics 6.2 (1978): 461-464.}
+    \bibitem[Bai and Ng, 2002]{bai2002determining} \href{https://doi.org/10.1111/1468-0262.00273}{Bai, Jushan, and Serena Ng. "Determining the number of factors in approximate factor models." Econometrica 70.1 (2002): 191-221.}
+    \bibitem[Shabalin and Nobel, 2013]{shabalin2013reconstruction} \href{https://doi.org/10.1016/j.jmva.2013.03.005}{Shabalin, Andrey A., and Andrew B. Nobel. "Reconstruction of a low-rank matrix in the presence of Gaussian noise." Journal of Multivariate Analysis 118 (2013): 67-76.}
+    \bibitem[Gavish and Donoho, 2014]{gavish2014optimal} Gavish, Matan, and David L. Donoho. "The optimal hard threshold for singular values is $4/\sqrt{3}$." IEEE Transactions on Information Theory 60.8 (2014): 5040-5053.
+    \bibitem[Choi et al., 2017]{choi2017selecting} Choi, Yunjin, Jonathan Taylor, and Robert Tibshirani. "Selecting the number of principal components: Estimation of the true rank of a noisy matrix." The Annals of Statistics 45.6 (2017): 2590-2617.
+    \bibitem[Xu et al., 2021]{xu2021adaptive} Xu, Zhengqin, Rui He, Shoulie Xie, and Shiqian Wu. "Adaptive rank estimate in robust principal component analysis." Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition. 2021. 6577-6586.
+    \bibitem[Wold, 1978]{wold1978crossvalidation} \href{https://doi.org/10.1080/00401706.1978.10489693}{Wold, Svante. "Cross-validatory estimation of the number of components in factor and principal components models." Technometrics 20.4 (1978): 397-405.}
+    \bibitem[Eastment and Krzanowski, 1982]{eastment1982crossvalidation} \href{https://doi.org/10.2307/1267581}{Eastment, H. T., and W. J. Krzanowski. "Cross-validatory choice of the number of components from a principal component analysis." Technometrics 24.1 (1982): 73-77.}
+    \bibitem[Gabriel, 2002]{gabriel2002lebiplot} Gabriel, K. Ruben. "Le biplot -- outil d'exploration de données multidimensionnelles." Journal de la Société française de statistique 143.3-4 (2002): 5-55.
+    \bibitem[Owen and Perry, 2009]{owen2009bi} \href{https://doi.org/10.1214/08-AOAS227}{Owen, Art B., and Patrick O. Perry. "Bi-cross-validation of the SVD and the nonnegative matrix factorization." The Annals of Applied Statistics 3.2 (2009): 564-594.}
+    \bibitem[Arciniegas-Alarcón et al., 2022]{alarcon2022cv} \href{https://doi.org/10.3390/asi5040069}{Arciniegas-Alarcón, Sergio, Marisol García-Peña, and Wojtek J. Krzanowski. "Cross-validation for lower rank matrices containing outliers." Applied System Innovation 5.4 (2022): 69.}
+    \bibitem[Thorndike, 1953]{thorndike1953elbow} \href{https://doi.org/10.1007/BF02289263}{Thorndike, Robert L. "Who belongs in the family?" Psychometrika 18.4 (1953): 267-276.}
+    \bibitem[Hoff, 2007]{hoff2007model} Hoff, Peter D. "Model averaging and dimension selection for the singular value decomposition." Journal of the American Statistical Association 102.478 (2007): 674-685.
+    \bibitem[Mazumder et al., 2010]{mazumder2010spectral} Mazumder, Rahul, Trevor Hastie, and Robert Tibshirani. "Spectral regularization algorithms for learning large incomplete matrices." The Journal of Machine Learning Research 11 (2010): 2287-2322.
+    \end{thebibliography}
+\end{frame}
+\endgroup
 
 
 % =======
 % Thanks
 
-\thanksframe{Thank You for listening!\\
+\thanksframe{Thank You for your attention!\\
 {\small {\texttt{roy.s@wustl.edu}} }}
 
 % \begingroup
