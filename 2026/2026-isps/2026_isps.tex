@@ -148,7 +148,7 @@
         \
         r = \operatorname{rank}(\bb L).
     \end{equation*}
-    \pause
+    % \pause
     \medskip
     \noindent Combine into $\bb{E} = \bb{S} + \sigma\bb{N}$.
     \begin{equation*}
@@ -187,7 +187,7 @@
 \begin{frame}{Robust Regression using Density Power Divergence}
     For a candidate rank $r$, write $\bb L_r=\bb U\bb D\bb V^\top$ and
     $e_{ij}=(X_{ij}-[\bb L_r]_{ij})/\sigma$.
-    \begin{block}{Density power divergence objective (Basu et al., 1998)}
+    \begin{block}{Density power divergence objective~\cite{basu1998dpd}}
     \[
     H_{r,\alpha}(\theta;\bb X)=\sigma^{-\alpha}
     \left[\int f^{1+\alpha}(z)\,dz-
@@ -257,8 +257,8 @@
     \column{.45\textwidth}
     \centering
     \begin{tikzpicture}[node distance=.35cm,font=\small]
-    \node[draw=deepblue,rounded corners,align=center,minimum width=4.2cm] (a){Fix $\bb V$: correction $\propto r/n$};
-    \node[draw=deepblue,rounded corners,align=center,below=of a,minimum width=4.2cm] (b){Fix $\bb U$: correction $\propto r/p$};
+    \node[draw=deepblue,rounded corners,align=center,minimum width=4.2cm] (a){Fix $\bb B$: correction $\propto r/n$};
+    \node[draw=deepblue,rounded corners,align=center,below=of a,minimum width=4.2cm] (b){Fix $\bb A$: correction $\propto r/p$};
     \node[draw=teal,rounded corners,align=center,below=.55cm of b,minimum width=4.2cm] (c){Average the two corrections};
     \draw[-{Stealth},teal] (b)--(c);
     \end{tikzpicture}
@@ -401,24 +401,24 @@ Theorem 2: the exponential bound balances $np\gamma_{n,p}^2$ against a complexit
 \end{frame}
 
 
-\begin{frame}{Computational cost of robust selection}
-\begin{columns}[T,onlytextwidth]
-\column{.68\textwidth}
-\centering
-\includegraphics[width=\linewidth]{figures/runtime.pdf}\par
-{\scriptsize Mean computation time (seconds; logarithmic axis).}
-\column{.29\textwidth}
-\small
-\textbf{Penalty-based methods:} Fast but inaccurate.\par\medskip
-\textbf{Repeated robust CV:} refit a robust decomposition in each fold. Takes enormous time for large datasets.
-\par
-\medskip
-\textbf{DICMR:} evaluate an analytical penalty on candidate robust fits.\par
-\medskip
-\textcolor{teal}{\large\bfseries Under 1 second}\par
-{\scriptsize Reported for $100\times100$ matrices on a consumer laptop.}
-\end{columns}
-\end{frame}
+% \begin{frame}{Computational cost of robust selection}
+% \begin{columns}[T,onlytextwidth]
+% \column{.68\textwidth}
+% \centering
+% \includegraphics[width=\linewidth]{figures/runtime.pdf}\par
+% {\scriptsize Mean computation time (seconds; logarithmic axis).}
+% \column{.29\textwidth}
+% \small
+% \textbf{Penalty-based methods:} Fast but inaccurate.\par\medskip
+% \textbf{Repeated robust CV:} refit a robust decomposition in each fold. Takes enormous time for large datasets.
+% \par
+% \medskip
+% \textbf{DICMR:} evaluate an analytical penalty on candidate robust fits.\par
+% \medskip
+% \textcolor{teal}{\large\bfseries Under 1 second}\par
+% {\scriptsize Reported for $100\times100$ matrices on a consumer laptop.}
+% \end{columns}
+% \end{frame}
 
 \begin{frame}{Back to gene expression analysis: does rank selection help?}
 \begin{columns}[T,onlytextwidth]
@@ -467,9 +467,9 @@ MAGIC & 0.0881\\
     \small
     \begin{itemize}
         \item Rank estimation for noisy matrices has two standard tools -- information criteria and cross-validation -- and \alert{neither is a good fit under contamination}: classical criteria break even with a robust SVD plugged in, and robustified cross-validation is computationally prohibitive.
-        \pause
+        % \pause
         \item \textbf{DICMR}: a closed-form penalized criterion built on the density power divergence, inheriting robustness directly from the \texttt{rSVDdpd} estimator.
-        \pause
+        % \pause
         \item Non-asymptotic bounds pin down exactly when DICMR avoids both over- and underestimation, and it is first-order B-robust by construction.
         % \pause
         \item Across different datasets and simulation settings, DICMR recovers more accurate low-rank structure than classical or resampling alternatives, at a fraction of the computational cost.
@@ -482,15 +482,15 @@ MAGIC & 0.0881\\
 \begin{frame}[allowframebreaks,noframenumbering]{References}
     \tiny
     \begin{thebibliography}{99}
-    \bibitem[Hallin and Liška, 2007]{hallin2007determining} Hallin, Marc, and Roman Liška. "Determining the number of factors in the general dynamic factor model." Journal of the American Statistical Association 102, no. 478 (2007): 603-617.
+    % \bibitem[Hallin and Liška, 2007]{hallin2007determining} Hallin, Marc, and Roman Liška. "Determining the number of factors in the general dynamic factor model." Journal of the American Statistical Association 102, no. 478 (2007): 603-617.
     \bibitem[Basu et al., 1998]{basu1998dpd} Basu, Ayanendranath, Ian R. Harris, Nils L. Hjort, and Michael C. Jones. "Robust and efficient estimation by minimising a density power divergence." Biometrika 85, no. 3 (1998): 549-559.
-    \bibitem[Linderman et al., 2022]{linderman2022ALRA} Linderman, George C., Jun Zhao, Manolis Roulis, Piotr Bielecki, Richard A. Flavell, Boaz Nadler, and Yuval Kluger. "Zero-preserving imputation of single-cell RNA-seq data." Nature communications 13, no. 1 (2022): 192.
-    \bibitem[Fiorini, 2016]{gene_expression_data} \href{https://doi.org/10.24432/C5R88H}{Fiorini, Samuele. "Gene Expression Cancer RNA-Seq." UCI Machine Learning Repository (2016).}
-    \bibitem[Kim et al., 2005]{llsImpute_method} \href{https://doi.org/10.1093/bioinformatics/bth499}{Kim, Hyunsoo, Gene H. Golub, and Haesun Park. "Missing value estimation for DNA microarray gene expression data: local least squares imputation." Bioinformatics 21.2 (2005): 187-198.}
-    \bibitem[Li and Li, 2018]{scImpute_method} \href{https://doi.org/10.1038/s41467-018-03405-7}{Li, Wei Vivian, and Jingyi Jessica Li. "An accurate and robust imputation method scImpute for single-cell RNA-seq data." Nature communications 9.1 (2018): 997.}
-    \bibitem[van Dijk et al., 2018]{MAGIC_method} \href{https://doi.org/10.1016/j.cell.2018.05.061}{van Dijk, David, et al. "Recovering gene interactions from single-cell data using data diffusion." Cell 174.3 (2018): 716-729.}
-    \bibitem[Huang et al., 2018]{SAVER_method} \href{https://doi.org/10.1038/s41592-018-0033-z}{Huang, Mo, et al. "SAVER: gene expression recovery for single-cell RNA sequencing." Nature methods 15.7 (2018): 539-542.}
-    \bibitem[Troyanskaya et al., 2001]{knnImpute_method} \href{https://doi.org/10.1093/bioinformatics/17.6.520}{Troyanskaya, Olga, et al. "Missing value estimation methods for DNA microarrays." Bioinformatics 17.6 (2001): 520-525.}
+    % \bibitem[Linderman et al., 2022]{linderman2022ALRA} Linderman, George C., Jun Zhao, Manolis Roulis, Piotr Bielecki, Richard A. Flavell, Boaz Nadler, and Yuval Kluger. "Zero-preserving imputation of single-cell RNA-seq data." Nature communications 13, no. 1 (2022): 192.
+    % \bibitem[Fiorini, 2016]{gene_expression_data} \href{https://doi.org/10.24432/C5R88H}{Fiorini, Samuele. "Gene Expression Cancer RNA-Seq." UCI Machine Learning Repository (2016).}
+    % \bibitem[Kim et al., 2005]{llsImpute_method} \href{https://doi.org/10.1093/bioinformatics/bth499}{Kim, Hyunsoo, Gene H. Golub, and Haesun Park. "Missing value estimation for DNA microarray gene expression data: local least squares imputation." Bioinformatics 21.2 (2005): 187-198.}
+    % \bibitem[Li and Li, 2018]{scImpute_method} \href{https://doi.org/10.1038/s41467-018-03405-7}{Li, Wei Vivian, and Jingyi Jessica Li. "An accurate and robust imputation method scImpute for single-cell RNA-seq data." Nature communications 9.1 (2018): 997.}
+    % \bibitem[van Dijk et al., 2018]{MAGIC_method} \href{https://doi.org/10.1016/j.cell.2018.05.061}{van Dijk, David, et al. "Recovering gene interactions from single-cell data using data diffusion." Cell 174.3 (2018): 716-729.}
+    % \bibitem[Huang et al., 2018]{SAVER_method} \href{https://doi.org/10.1038/s41592-018-0033-z}{Huang, Mo, et al. "SAVER: gene expression recovery for single-cell RNA sequencing." Nature methods 15.7 (2018): 539-542.}
+    % \bibitem[Troyanskaya et al., 2001]{knnImpute_method} \href{https://doi.org/10.1093/bioinformatics/17.6.520}{Troyanskaya, Olga, et al. "Missing value estimation methods for DNA microarrays." Bioinformatics 17.6 (2001): 520-525.}
     \bibitem[Roy et al., 2024]{roy2024rsvddpd} Roy, Subhrajyoty, Abhik Ghosh, and Ayanendranath Basu. "Robust singular value decomposition with application to video surveillance background modelling." Statistics and Computing 34.5 (2024): 178.
     \bibitem[Akaike, 1973]{akaike1973information} Akaike, Hirotogu. "Information theory and an extension of the maximum likelihood principle." Selected Papers of Hirotugu Akaike. Springer, New York, NY, 1973. 199-213.
     \bibitem[Schwarz, 1978]{schwarz1978estimating} \href{https://doi.org/10.1214/aos/1176344136}{Schwarz, Gideon. "Estimating the dimension of a model." The Annals of Statistics 6.2 (1978): 461-464.}
@@ -504,9 +504,9 @@ MAGIC & 0.0881\\
     \bibitem[Gabriel, 2002]{gabriel2002lebiplot} Gabriel, K. Ruben. "Le biplot -- outil d'exploration de données multidimensionnelles." Journal de la Société française de statistique 143.3-4 (2002): 5-55.
     \bibitem[Owen and Perry, 2009]{owen2009bi} \href{https://doi.org/10.1214/08-AOAS227}{Owen, Art B., and Patrick O. Perry. "Bi-cross-validation of the SVD and the nonnegative matrix factorization." The Annals of Applied Statistics 3.2 (2009): 564-594.}
     \bibitem[Arciniegas-Alarcón et al., 2022]{alarcon2022cv} \href{https://doi.org/10.3390/asi5040069}{Arciniegas-Alarcón, Sergio, Marisol García-Peña, and Wojtek J. Krzanowski. "Cross-validation for lower rank matrices containing outliers." Applied System Innovation 5.4 (2022): 69.}
-    \bibitem[Thorndike, 1953]{thorndike1953elbow} \href{https://doi.org/10.1007/BF02289263}{Thorndike, Robert L. "Who belongs in the family?" Psychometrika 18.4 (1953): 267-276.}
-    \bibitem[Hoff, 2007]{hoff2007model} Hoff, Peter D. "Model averaging and dimension selection for the singular value decomposition." Journal of the American Statistical Association 102.478 (2007): 674-685.
-    \bibitem[Mazumder et al., 2010]{mazumder2010spectral} Mazumder, Rahul, Trevor Hastie, and Robert Tibshirani. "Spectral regularization algorithms for learning large incomplete matrices." The Journal of Machine Learning Research 11 (2010): 2287-2322.
+    % \bibitem[Thorndike, 1953]{thorndike1953elbow} \href{https://doi.org/10.1007/BF02289263}{Thorndike, Robert L. "Who belongs in the family?" Psychometrika 18.4 (1953): 267-276.}
+    % \bibitem[Hoff, 2007]{hoff2007model} Hoff, Peter D. "Model averaging and dimension selection for the singular value decomposition." Journal of the American Statistical Association 102.478 (2007): 674-685.
+    % \bibitem[Mazumder et al., 2010]{mazumder2010spectral} Mazumder, Rahul, Trevor Hastie, and Robert Tibshirani. "Spectral regularization algorithms for learning large incomplete matrices." The Journal of Machine Learning Research 11 (2010): 2287-2322.
     \end{thebibliography}
 \end{frame}
 \endgroup
